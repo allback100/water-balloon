@@ -239,7 +239,26 @@
     oval(c,0,0,14,14,'#ffb523','#17244a',2);
     oval(c,0,-1,11,11,'#fff7d1','#ffe76b',1.5);
     star(c,11,-10,3.5+sin(t*5),white);
-    if(kind==='big') {
+    itemSymbol(c,kind);
+    c.restore();
+  }
+  function itemSymbol(c,kind) {
+    if(kind==='power') {
+      path(c,[-2,-11,7,-11,2,-3,9,-3,-5,10,-2,1,-9,1],'#ff571e',ink,1.8);
+      path(c,[0,-9,4,-9,-1,-1,4,-1,-2,5,0,-1,-6,-1],'#ffed51');
+    } else if(kind==='speed') {
+      path(c,[-6,-4,1,-5,4,0,9,2,10,6,9,7,-7,7,-7,2],'#9354ef',ink,1.8);
+      path(c,[-7,4,9,4,9,6,-7,6],'#ffacfa');
+      path(c,[1,0,-4,2,-9,-1,-6,-2,-11,-8,-2,-6,1,-3],'#e1fbff',ink);
+      path(c,[-6,-5,-2,-3,-1,-1],null,'#639eff',1.5);
+    } else if(kind==='triple') {
+      path(c,[-6,2,0,9,6,2,0,9,0,-3],null,ink,1.3);
+      for(let i=-1;i<=1;i++) {
+        const x=i*5.7,y=i?0:-6;
+        oval(c,x,y,4.2,5,i<0?'#ff509b':i?'#35e1d3':'#ffbc27',ink,1.4);
+        oval(c,x-1,y-2,1.2,1.4,white);
+      }
+    } else if(kind==='big') {
       orb(c,-1,-1,7,true,false);
       star(c,6,-6,4,ink);
     } else if(kind==='shield') {
@@ -252,6 +271,46 @@
       path(c,[-7,-8,6,-8,6,9,-7,9],white,ink);
       path(c,[-5,-5,4,-5,4,1,-5,1],'#ef3354');
       path(c,[-5,5,4,5],null,'#ef3354',2);
+    }
+  }
+  function status(c,{x,y,team,hp=1,charge=0,charging,ammo=0,effects,onDark,t=0}) {
+    c.save();
+    c.translate(x,y);
+    c.lineJoin=c.lineCap='round';
+    const me=team==='me', rim=onDark?white:'#fff6d9';
+    c.fillStyle=rim;
+    c.fillRect(-19,28,38,6);
+    c.fillStyle=ink;
+    c.fillRect(-18,28.5,36,5);
+    c.fillStyle=hp>.55?'#43e779':hp>.25?'#ffda39':'#ff474e';
+    c.fillRect(-17,29.5,34*hp,3);
+    if(me) {
+      for(let i=0;i<3;i++) {
+        const dx=(i-1)*8;
+        oval(c,dx,36.5,2.5,2.5,ink);
+        oval(c,dx,36.5,1.7,1.85,i<ammo?'#29dafa':null,rim,.75);
+        if(i<ammo) oval(c,dx-.6,35.8,.55,.55,white);
+      }
+      if(charging) {
+        c.fillStyle=rim;
+        c.fillRect(-23,-48,46,8);
+        c.fillStyle=ink;
+        c.fillRect(-22,-47,44,6);
+        c.fillStyle=charge>=1?'#fff277':'#ff902d';
+        c.fillRect(-21,-46,42*charge,4);
+        if(charge>=1) {
+          star(c,19,-46,4+sin(t*12),white);
+          star(c,-17,-43,3-sin(t*12),white);
+        }
+      }
+    }
+    if(effects) for(let i=0;i<effects.length;i++) {
+      c.save();
+      c.translate(21+12*i,-29);
+      oval(c,0,0,5.4,5.4,rim,ink,1);
+      c.scale(.45,.45);
+      itemSymbol(c,effects[i]);
+      c.restore();
     }
     c.restore();
   }
@@ -335,5 +394,5 @@
     }
     c.restore();
   }
-  window.Art={background,cover,fighter,balloon,splash,item,hero};
+  window.Art={background,cover,fighter,balloon,splash,item,status,hero};
 })();

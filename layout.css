@@ -18,3 +18,9 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #settings{z-index:2}
 #menu{padding-top:4.5rem}
 main{overflow:hidden;min-width:0}
+#items{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.35rem .6rem;font-size:.87rem;line-height:1.35}
+#items[hidden]{display:none}
+#items div{display:flex;align-items:center;gap:.4rem}
+#items canvas{width:2rem;height:2rem;flex:none}
+/* 작은 화면에서도 시작 버튼이 늘 보이게 */
+#start{position:sticky;bottom:0}

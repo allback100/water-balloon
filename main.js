@@ -50,14 +50,28 @@
       ctx.beginPath(); ctx.arc(f.x, y, f.big ? 30 : 16, 0, 7); ctx.stroke(); ctx.restore();
     }
     [...s.foes, ...s.me].map((f, i) => [f, (i * 1.7) % 6]).sort((a, b) => a[0].y - b[0].y).forEach(([f, phase]) => {
-      Art.fighter(ctx, { ...f, phase, stunT: f.stun, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, stun: f.stun > 0, selected: f.team === 'me' && s.me[sel] === f, t, dark });
-      if (f.team === 'me' && !f.out) {
-        ctx.fillStyle = onDark ? '#8fdcff' : '#0a5f8a';
-        for (let i = 0; i < f.ammo; i++) { ctx.beginPath(); ctx.arc(f.x - 9 + i * 9, f.y + 32, 3, 0, 7); ctx.fill(); }
-      }
+      Art.fighter(ctx, { ...f, wet: f.out ? 3 : f.hp > 66 ? 0 : f.hp > 33 ? 1 : 2, phase, stunT: f.stun, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, stun: f.stun > 0, selected: f.team === 'me' && s.me[sel] === f, t, dark });
     });
+    // 막대가 다른 캐릭터에 가리지 않게 모두 그린 뒤에 얹는다
+    for (const f of [...s.foes, ...s.me]) if (!f.out) Art.status(ctx, { ...f, hp: f.hp / G.MAXHP, effects: ['power', 'speed', 'triple', 'big'].filter(k => f[k]), onDark, t });
     for (const b of s.balloons) Art.balloon(ctx, { ...b, t, dark });
     for (const p of s.splashes) Art.splash(ctx, { ...p, dark });
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 15px "Malgun Gothic",system-ui,sans-serif'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff';
+    for (const p of s.pops) {
+      const x = Math.min(G.W - 34, Math.max(34, p.x)), y = Math.max(16, p.y - 22 * p.p);
+      ctx.globalAlpha = Math.min(1, 2 - 2 * p.p); ctx.fillStyle = p.text[0] !== '-' ? '#0b6b3a' : p.team === 'me' ? '#b3261e' : '#0a4f86';
+      ctx.strokeText(p.text, x, y); ctx.fillText(p.text, x, y);
+    }
+    ctx.restore();
+  }
+
+  // 시작 창의 아이템 안내
+  const HELP = { big: '넓게 터져요', triple: '세 개를 던져요', power: '8초 동안 피해 1.5배', speed: '8초 동안 빨라져요', shield: '한 번 막아요', towel: 'HP를 50 채워요' };
+  for (const [kind, name] of Object.entries(G.ITEMS)) {
+    const row = document.createElement('div'), c = document.createElement('canvas'), x = c.getContext('2d'), text = document.createElement('span');
+    c.width = c.height = 96; x.scale(3, 3); Art.item(x, { x: 16, y: 16, kind, t: 0, dark: false });
+    text.innerHTML = `<b>${name}</b> ${HELP[kind]}`;
+    row.append(c, text); $('#items').append(row);
   }
 
   // 시작 창 그림 (960x360 = 논리 320x120의 3배)
@@ -75,7 +89,7 @@
 
   function sheet(title, msg, button, how) {
     $('#title').textContent = title; $('#msg').textContent = msg; $('#start').textContent = button;
-    $('#how').hidden = !how; $('#menu').hidden = false; hero(); $('#menu').scrollTop = 0; $('#start').focus({ preventScroll: true });
+    $('#how').hidden = $('#items').hidden = !how; $('#menu').hidden = false; hero(); $('#menu').scrollTop = 0; $('#start').focus({ preventScroll: true });
   }
 
   function stopInput() {
