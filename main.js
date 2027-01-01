@@ -187,6 +187,12 @@
     clearTimeout(sure); sure = 0; best = 0; save(BEST, 0); b.textContent = '지웠어요'; hud();
   };
   $('#pause').onclick = pause;
+  // 안드로이드 앱(android-app/App.js)이 부른다. back 은 할 일이 있었으면 true
+  window.gameApp = { pause, back() {
+    if (!$('#settings').hidden) { $('#close').click(); return true; }
+    if (mode !== 'play') return false;
+    pause(); return true;
+  } };
 
   addEventListener('resize', () => { resize(); info(); });
   addEventListener('settingschange', () => { resize(); info(); });

@@ -4,7 +4,7 @@
   const DEF = { theme: 'device', text: 'm' };
   const THEME = [['device', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']];
   const TEXT = [['s', '작게', .9], ['m', '보통', 1], ['l', '크게', 1.15], ['xl', '아주 크게', 1.3]];
-  const BAR = { light: '#f2f5f6', dark: '#12181d' }; // 폰 상단 바 색 = --page
+  const BAR = { light: '#ffffff', dark: '#0d253b' }; // 폰 상단 바 색 = theme.css 의 --card
   const mq = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
 
   // 저장된 값이 이상하면 기본값을 쓴다
