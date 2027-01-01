@@ -11,7 +11,7 @@
 <title>물풍선 대작전</title>
 <link rel="stylesheet" href="settings.css?v=0.3.1">
 <link rel="stylesheet" href="theme.css?v=0.3.1">
-<link rel="stylesheet" href="layout.css?v=0.5.0">
+<link rel="stylesheet" href="layout.css?v=0.6.0">
 <script src="settings.js?v=0.3.1"></script>
 </head>
 <body>
@@ -30,8 +30,11 @@
     <h2 id="nh">나라 고르기</h2>
     <div id="nations" role="group" aria-labelledby="nh"></div>
     <p id="skill" aria-live="polite"></p>
-    <h2 id="mh">선수 고르기</h2>
+    <h2 id="mh">선수 고르기 <small>눌러서 교체</small></h2>
     <div id="men" role="group" aria-labelledby="mh"></div>
+    <h2 id="lh">난이도</h2>
+    <div id="levels" role="group" aria-labelledby="lh"></div>
+    <p id="levelmsg" aria-live="polite"></p>
   </div>
   <ul id="how">
     <li><b>끌어서</b> 피하고, <b>누르고 있다가 놓으면</b> 던져요. 짧게 톡 옮기면 던지지 않아요.</li>
@@ -40,6 +43,8 @@
     <li>풍선은 3개씩이고 저절로 채워져요. 아이템은 다가가면 얻어요.</li>
     <li>이어서 맞히면 점수가 커지고, 단계를 깨면 <b>강화</b>를 하나 골라요.</li>
     <li>이길수록 고른 <b>나라의 레벨</b>이 올라 고유 기능이 세져요. 대장을 이기면 2승이에요.</li>
+    <li>상대도 <b>나라의 고유 기능</b>을 써요. 뒤로 갈수록 상대 레벨이 올라요.</li>
+    <li>준은 5초 동안 안 맞으면 HP를 1초에 3씩 회복하고, 유나는 직접 맞히면 더 세요.</li>
     <li>해변은 <b>바람</b>, 밤은 <b>물기둥</b>을 조심해요. 3단계마다 <b>대장</b>이 나와요.</li>
     <li>키보드: 1~3 선택, 방향키 이동, 스페이스 던지기</li>
   </ul>
@@ -55,12 +60,12 @@
     <div class="set"><b>진동</b><div class="pick n2" data-opt="vibe" role="group" aria-label="진동"><button type="button" data-v="1">켜기</button><button type="button" data-v="0">끄기</button></div><p>진동을 지원하는 기기에서만 울려요.</p></div>
   </section>
   <section><h2>기록 관리</h2><div class="set"><button class="btn danger" id="wipe" type="button">기록과 나라 레벨 지우기</button><p>설정은 그대로 남아요.</p></div></section>
-  <section><h2>앱 정보</h2><div class="set"><b>버전 0.5.0</b><p>기록과 설정은 이 기기에만 저장되고 밖으로 보내지 않아요.</p><p id="device"></p></div></section>
+  <section><h2>앱 정보</h2><div class="set"><b>버전 0.6.0</b><p>기록과 설정은 이 기기에만 저장되고 밖으로 보내지 않아요.</p><p id="device"></p></div></section>
   <button class="btn main" id="close" type="button">닫기</button>
 </div></div>
 
 <script src="art.js?v=0.5.0"></script>
-<script src="logic.js?v=0.5.0"></script>
-<script src="main.js?v=0.5.0"></script>
+<script src="logic.js?v=0.6.0"></script>
+<script src="main.js?v=0.6.0"></script>
 </body>
 </html>

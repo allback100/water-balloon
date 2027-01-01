@@ -83,6 +83,17 @@ const mine = (nation, lv) => { const s = G.create(1, 0, () => 0.5, {}, { nation,
 const plain = mine(undefined, 1);
 for (const k in G.NATIONS) for (let lv = 1; lv <= 5; lv++) { const v = mine(k, lv); assert(v[k] > (lv > 1 ? mine(k, lv - 1) : plain)[k], k + lv); for (const o in plain) if (o !== k) assert.equal(v[o], plain[o]); }
 assert.equal(mine('fr', 5).fr, 8); assert.equal(G.create(1, 0, () => 0.5, {}, { nation: 'fr', lv: 5 }).covers[2].hp, 3, '상대 방벽은 그대로');
+// 상대 나라: 우리, 바로 전 상대와 다르고 네 단계마다 레벨이 오른다. 기능도 실제로 붙는다
+for (let i = 0; i < 200; i++) { const v = G.rivalOf(1, 'kr', 'us'); assert(G.NATIONS[v.nation] && !['kr', 'us'].includes(v.nation)); }
+assert.deepEqual([1, 4, 5, 9, 17, 99].map(n => G.rivalOf(n).lv), [1, 1, 2, 3, 5, 5]);
+const foe = (nation, lv = 5) => { const s = G.create(1, 0, () => 0.5, {}, {}, { nation, lv }), m = s.foes[0]; return { kr: m.fast, us: m.arm, br: m.run, jp: m.wide, fr: s.covers[2].hp, au: m.hp }; };
+for (const k in G.NATIONS) { const v = foe(k), p = foe(); for (const o in p) assert(o === k ? v[o] > p[o] : v[o] === p[o], k + o); }
+// 난이도와 선수별 능력
+const armOf = level => G.create(3, 0, () => 0.5, {}, { level }).foes.map(f => f.arm); for (const i of [0, 1]) assert(armOf('easy')[i] < armOf('normal')[i] && armOf('normal')[i] < armOf('hard')[i]);
+s = G.create(1, 0, () => 0.5, {}, { men: [1, 2, 3] }); assert.deepEqual(s.me.map(m => [m.heal, m.run, m.hp]), [[true, 1, 100], [false, 1.15, 100], [false, 1, 130]]);
+s = calm(); s.me[0].heal = true; s.me[0].hp = s.me[1].hp = 50; run(s, 4.9); assert.equal(s.me[0].hp, 50); run(s, 2.2); assert.equal(s.me[0].hp, 59); assert.equal(s.me[1].hp, 50);
+G.soak(s, s.me[0], 5); run(s, 4.9); assert.equal(s.me[0].hp, 54, '맞으면 다시 쉬어야 한다');
+s = calm(); a = s.me[0]; f = s.foes[0]; a.sharp = 1.2; a.x = f.x; G.startCharge(a); a.charge = aim(a, f.y); G.release(s, a); run(s, 2); assert.equal(f.hp, 100 - Math.round(G.damage(aim(a, f.y)) * 1.2));
 // 연속 맞히기: 4초 안에 이어야 한다
 s = calm(); f = s.foes[0]; f.max = f.hp = 999; const throwAt = () => { const m = s.me[0]; m.x = f.x; m.ammo = 3; G.startCharge(m); m.charge = aim(m, f.y); G.release(s, m); run(s, 1.5); };
 throwAt(); assert.equal(s.combo, 1); throwAt(); assert.equal(s.combo, 2); run(s, 4.1); assert.equal(s.combo, 0);

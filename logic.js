@@ -10,6 +10,13 @@
   const NEED = [0, 3, 8, 16, 28]; // 이만큼 이기면 1~5레벨
   const levelOf = wins => NEED.filter(n => wins >= n).length;
   const bonus = (nation, lv) => Math.round((NATIONS[nation][0] + NATIONS[nation][1] * (lv - 1)) * 100) / 100;
+  // 난이도: 상대의 피해, 똑똑함, 던지는 간격
+  const LEVELS = { easy: { arm: 0.75, wit: 0.6, pace: 1.25 }, normal: { arm: 1, wit: 1, pace: 1 }, hard: { arm: 1.2, wit: 1.4, pace: 0.8 } };
+  // 상대 나라: 우리와도, 바로 전 상대와도 다르다. 네 단계마다 레벨이 오른다
+  function rivalOf(stage, mine, last, rnd = Math.random) {
+    const list = Object.keys(NATIONS).filter(n => n !== mine && n !== last);
+    return { nation: list[Math.floor(rnd() * list.length)], lv: Math.min(5, 1 + Math.floor((stage - 1) / 4)) };
+  }
   const arenaOf = stage => ['pool', 'beach', 'night'][(stage - 1) % 3];
   const isBoss = stage => stage % 3 === 0;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -22,7 +29,7 @@
   const damage = (charge, boosted) => Math.round((30 + 30 * clamp(charge, 0, 1)) * (boosted ? 1.5 : 1));
   const pop = (s, f, text) => s.pops.push({ x: f.x, y: f.y - 52, text, team: f.team, p: 0 });
 
-  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, max: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, arm: 1, run: 1, maxAmmo: AMMO, wide: 1, fast: 1, boss: false, think: 0, tx: x, ty: y });
+  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, max: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, arm: 1, run: 1, maxAmmo: AMMO, wide: 1, fast: 1, sharp: 1, heal: false, rest: 0, boss: false, think: 0, tx: x, ty: y });
 
   // 뒤에 숨는 방벽. 상대 풍선만 막고(우리 풍선은 넘어간다), 세 번 맞으면 사라진다
   const coverSet = () => [['me', 95, 405], ['me', 265, 405], ['foe', 95, 190], ['foe', 265, 190]].map(([team, x, y]) => ({ team, x, y, hp: 3, max: 3 }));
@@ -35,26 +42,36 @@
     return out;
   }
 
-  function mate(i, p, { nation, lv: level = 1 }) {
-    const f = fighter('me', 80 + i * 100, 470), lv = k => p[k] || 0, own = k => (nation === k ? bonus(k, level) : 0);
-    f.hp = f.max = MAXHP + 20 * lv('hp') + own('au'); f.arm = (1 + 0.1 * lv('arm')) * (1 + own('us'));
-    f.wide = 1 + own('jp'); f.fast = 1 + own('kr'); f.ammo = f.maxAmmo = AMMO + lv('bag');
-    f.run = (1 + 0.1 * lv('run')) * (1 + own('br')); f.shield = lv('guard') > 0;
+  // 나라의 고유 기능을 선수에게 준다(방벽은 create 에서)
+  function gift(f, { nation, lv = 1 }) {
+    const own = k => (nation === k ? bonus(k, lv) : 0);
+    f.hp = f.max += own('au'); f.arm *= 1 + own('us'); f.wide *= 1 + own('jp'); f.fast *= 1 + own('kr'); f.run *= 1 + own('br');
     return f;
   }
 
-  function create(stage = 1, score = 0, rnd = Math.random, perks = {}, team = {}) {
-    const n = isBoss(stage) ? Math.min(4, 2 + Math.floor(stage / 9)) : Math.min(6, 3 + Math.floor((stage - 1) / 3)), arena = arenaOf(stage);
+  // 선수별 능력: 1 준 회복, 2 에마 이동, 3 마커스 HP, 4 유나 직격
+  function mate(i, p, team) {
+    const f = fighter('me', 80 + i * 100, 470), lv = k => p[k] || 0, man = team.men?.[i];
+    f.max = MAXHP + 20 * lv('hp') + (man === 3 ? 30 : 0); f.arm = 1 + 0.1 * lv('arm');
+    f.heal = man === 1; f.sharp = man === 4 ? 1.2 : 1; f.ammo = f.maxAmmo = AMMO + lv('bag');
+    f.run = (1 + 0.1 * lv('run')) * (man === 2 ? 1.15 : 1); f.shield = lv('guard') > 0;
+    return gift(f, team);
+  }
+
+  function create(stage = 1, score = 0, rnd = Math.random, perks = {}, team = {}, rival = {}) {
+    const n = isBoss(stage) ? Math.min(4, 2 + Math.floor(stage / 9)) : Math.min(6, 3 + Math.floor((stage - 1) / 4)), arena = arenaOf(stage);
     const covers = coverSet();
-    if (team.nation === 'fr') for (const c of covers) if (c.team === 'me') c.hp = c.max += bonus('fr', team.lv);
+    const level = LEVELS[team.level] || LEVELS.normal;
+    for (const c of covers) { const t = c.team === 'me' ? team : rival; if (t.nation === 'fr') c.hp = c.max += bonus('fr', t.lv); }
     return {
-      stage, score, rnd, perks, team, arena, wind: 0, windTo: 0, windIn: 0, jets: [], jetIn: 5, combo: 0, comboT: 0, status: 'play', covers, balloons: [], splashes: [], items: [], pops: [], events: [], itemIn: 6,
+      stage, score, rnd, perks, team, rival, level, arena, wind: 0, windTo: 0, windIn: 0, jets: [], jetIn: 5, combo: 0, comboT: 0, status: 'play', covers, balloons: [], splashes: [], items: [], pops: [], events: [], itemIn: 6,
       me: [0, 1, 2].map(i => mate(i, perks, team)),
       foes: Array.from({ length: n }, (_, i) => {
         const f = fighter('foe', (W / (n + 1)) * (i + 1), 90 + (i % 2) * 60);
         f.think = 1 + rnd() * 2; f.hp = f.max = MAXHP + 10 * Math.max(0, stage - 10);
         if (isBoss(stage) && i === Math.floor(n / 2)) { f.boss = true; f.hp = f.max = 200 + 10 * stage; f.arm = 0.7; }
-        return f;
+        f.arm *= level.arm;
+        return gift(f, rival);
       }),
     };
   }
@@ -85,7 +102,7 @@
     if (able(f) && f.ammo >= 1) {
       const dir = f.team === 'me' ? -1 : 1;
       const y = f.y + dir * 14, dmg = Math.round(damage(f.charge, f.power > 0) * f.arm);
-      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, wide: f.wide, wind: s.wind, dist: reach(f, f.charge), gone: 0, z: 14, big: f.big, dmg });
+      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, sharp: f.sharp, wide: f.wide, wind: s.wind, dist: reach(f, f.charge), gone: 0, z: 14, big: f.big, dmg });
       f.ammo--; f.big = f.triple = false; s.events.push('throw'); f.throwT = 0.3;
     }
     f.charge = 0;
@@ -105,6 +122,7 @@
 
   function soak(s, f, dmg) {
     if (f.out) return false;
+    f.rest = 0;
     if (f.shield) { f.shield = false; s.events.push('block'); pop(s, f, '막았다!'); return false; }
     dmg = Math.min(dmg, f.hp); f.hp -= dmg; pop(s, f, '-' + dmg); f.stun = f.boss ? 0.25 : 0.6; f.charging = false; f.charge = 0;
     if (f.team === 'foe') s.score += Math.round(dmg / 2);
@@ -127,7 +145,7 @@
   function burst(s, b, direct) {
     const r = (b.big ? 58 : 32) * b.wide, targets = b.team === 'me' ? s.foes : s.me;
     s.splashes.push({ x: b.x, y: b.y, r, p: 0 }); s.events.push('splash');
-    let wet = direct ? soak(s, direct, b.dmg) : false;
+    let wet = direct ? soak(s, direct, Math.round(b.dmg * b.sharp)) : false;
     for (const f of targets) if (f !== direct && !f.out && Math.hypot(f.x - b.x, f.y - b.y) < r + 6) wet = soak(s, f, Math.round(b.dmg / 2)) || wet;
     if (wet && b.team === 'me') chain(s, b);
   }
@@ -160,15 +178,15 @@
 
   function ai(s, f, dt) {
     if (!able(f)) return;
-    const hard = Math.min(1, (s.stage - 1) / 14);
+    const hard = Math.min(1, ((s.stage - 1) / 26) * s.level.wit), pace = (s.level.pace / f.fast) * (s.stage === 1 ? 1.3 : 1); // 첫 단계는 천천히
     if (f.charging) {
       f.charge += dt / FULL;
       if (f.charge >= f.goal) {
         if (f.boss) f[f.hp < f.max / 2 ? 'triple' : 'big'] = true; // 대장은 큰 풍선, 지치면 세 갈래
-        release(s, f); f.think = 1.8 - hard + s.rnd() * 1.8; }
+        release(s, f); f.think = (1.8 - hard + s.rnd() * 1.8) * pace; }
       return;
     }
-    const dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy), step = (45 + 55 * hard) * dt;
+    const dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy), step = (45 + 55 * hard) * f.run * dt;
     if (d > 2) move(f, f.x + (dx / d) * Math.min(step, d), f.y + (dy / d) * Math.min(step, d));
     f.think -= dt;
     if (f.think > 0) return;
@@ -176,7 +194,7 @@
     if (!alive.length) return;
     const t = alive[Math.floor(s.rnd() * alive.length)];
     if (Math.abs(t.x - f.x - s.wind) < 24 + Math.abs(s.wind) / 4 && startCharge(f)) {
-      const err = (s.rnd() - 0.5) * (130 - 90 * hard);
+      const err = (s.rnd() - 0.5) * (130 - 90 * hard) * (s.arena === 'beach' ? 0.5 : 1); // 바람에 밀리는 만큼 거리는 더 잘 맞춘다
       f.goal = clamp((t.y - f.y - 14 + err - RANGE[0]) / (RANGE[1] - RANGE[0]), 0.02, 1);
     } else {
       f.tx = clamp(t.x - s.wind + (s.rnd() - 0.5) * 30, R, W - R); f.ty = (f.boss ? 90 : 50) + s.rnd() * (f.boss ? 140 : 180); f.think = 0.8 + s.rnd();
@@ -199,6 +217,7 @@
       f.throwT = Math.max(0, (f.throwT || 0) - dt);
       if (f.ammo < f.maxAmmo && !f.charging) { f.refill += dt * f.fast * (f.speed > 0 ? 2 : 1); if (f.refill >= REFILL) { f.ammo++; f.refill = 0; } }
     }
+    for (const f of s.me) if (f.heal && !f.out && (f.rest += dt) >= 5) { f.rest = 4; f.hp = Math.min(f.max, f.hp + 3); } // 5초 안 맞으면 1초에 3씩
     for (const f of s.me) if (f.dest) follow(f, f.dest.x, f.dest.y, dt);
     for (const f of s.me) if (f.charging) { // 가득 차면 내려갔다가 다시 찬다
       f.charge = Math.min(1, f.charge + (f.fill * dt) / FILL);
@@ -238,6 +257,6 @@
     else if (s.me.every(f => f.out)) s.status = 'over';
   }
 
-  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, NATIONS, NEED, levelOf, bonus, offer, arenaOf, isBoss, MAXHP };
+  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, NATIONS, LEVELS, rivalOf, NEED, levelOf, bonus, offer, arenaOf, isBoss, MAXHP };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);
