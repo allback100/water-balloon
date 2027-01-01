@@ -1,0 +1,187 @@
+// 화면, 입력, 소리, 저장
+(() => {
+  const $ = q => document.querySelector(q), G = Game, cv = $('#game'), ctx = cv.getContext('2d');
+  const OPT = 'waterballoon-opt-v1', BEST = 'waterballoon-best-v1';
+  const load = k => { try { return localStorage.getItem(k) } catch { return null } };
+  const save = (k, v) => { try { localStorage.setItem(k, v) } catch { /* 저장이 막혀도 게임은 계속 */ } };
+  const opt = { sound: true, vibe: true };
+  try { const o = JSON.parse(load(OPT)); for (const k in opt) if (typeof o?.[k] === 'boolean') opt[k] = o[k]; } catch { /* 기본값 */ }
+  let best = Math.max(0, Math.floor(Number(load(BEST))) || 0);
+
+  let s = G.create(), mode = 'ready', scale = 1, last = 0, t = 0, drag = null, space = null, sel = 0, audio;
+  const keys = new Set();
+
+  function beep(type) {
+    if (opt.vibe && (type === 'out' || type === 'splash')) navigator.vibrate?.(type === 'out' ? 60 : 15);
+    if (!opt.sound || !audio) return;
+    const [from, to, len] = { throw: [300, 620, .12], splash: [500, 90, .2], out: [220, 60, .35], item: [500, 1000, .2], block: [800, 800, .08] }[type];
+    const o = audio.createOscillator(), g = audio.createGain(), now = audio.currentTime;
+    o.frequency.setValueAtTime(from, now); o.frequency.exponentialRampToValueAtTime(to, now + len);
+    g.gain.setValueAtTime(.08, now); g.gain.exponentialRampToValueAtTime(.001, now + len);
+    o.connect(g).connect(audio.destination); o.start(now); o.stop(now + len);
+  }
+
+  function resize() {
+    const box = cv.parentElement, k = Math.min(box.clientWidth / G.W, box.clientHeight / G.H);
+    if (!(k > 0)) return;
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    cv.style.width = G.W * k + 'px'; cv.style.height = G.H * k + 'px';
+    cv.width = Math.round(G.W * k * dpr); cv.height = Math.round(G.H * k * dpr);
+    scale = k; draw();
+  }
+
+  // 단계마다 수영장 → 모래사장 → 워터파크 순으로 돌아간다
+  const LOOKS = [{ ...Art, name: '수영장' }, Themes.beach, Themes.night];
+  const lookOf = stage => LOOKS[(stage - 1) % LOOKS.length];
+
+  function draw() {
+    const dark = AppSettings.get().shown === 'dark';
+    ctx.setTransform(cv.width / G.W, 0, 0, cv.height / G.H, 0, 0);
+    const look = lookOf(s.stage), onDark = look === Themes.night || (dark && look !== Themes.beach); // 조준점과 남은 풍선 색
+    const id = look === Themes.beach ? 'beach' : look === Themes.night ? 'night' : 'pool';
+    if (cv.parentElement.dataset.look !== id) cv.parentElement.dataset.look = id;
+    look.background(ctx, { dark, t });
+    for (const c of s.covers) if (c.hp > 0) look.cover(ctx, { ...c, t, dark });
+    for (const it of s.items) Art.item(ctx, { ...it, t, dark });
+    // 누르는 동안 떨어질 자리를 보여준다
+    for (const f of s.me) if (f.charging) {
+      const y = Math.max(0, f.y - 14 - G.range(f.charge));
+      ctx.save(); ctx.strokeStyle = onDark ? '#fff' : '#12384a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(f.x, y, f.big ? 30 : 16, 0, 7); ctx.stroke(); ctx.restore();
+    }
+    [...s.foes, ...s.me].map((f, i) => [f, (i * 1.7) % 6]).sort((a, b) => a[0].y - b[0].y).forEach(([f, phase]) => {
+      Art.fighter(ctx, { ...f, phase, stunT: f.stun, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, stun: f.stun > 0, selected: f.team === 'me' && s.me[sel] === f, t, dark });
+      if (f.team === 'me' && !f.out) {
+        ctx.fillStyle = onDark ? '#8fdcff' : '#0a5f8a';
+        for (let i = 0; i < f.ammo; i++) { ctx.beginPath(); ctx.arc(f.x - 9 + i * 9, f.y + 32, 3, 0, 7); ctx.fill(); }
+      }
+    });
+    for (const b of s.balloons) Art.balloon(ctx, { ...b, t, dark });
+    for (const p of s.splashes) Art.splash(ctx, { ...p, dark });
+  }
+
+  // 시작 창 그림 (960x360 = 논리 320x120의 3배)
+  function hero() {
+    const c = $('#hero').getContext('2d');
+    c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, 320, 120);
+    Art.hero(c, { t, dark: AppSettings.get().shown === 'dark' });
+  }
+
+  function hud() {
+    const text = mode === 'ready' ? '물풍선 대작전' : `${s.stage}단계 · ${s.score}점 · 상대\u00a0${s.foes.filter(f => !f.out).length}명`;
+    if ($('#hud').textContent !== text) $('#hud').textContent = text;
+    $('#pause').hidden = mode !== 'play';
+  }
+
+  function sheet(title, msg, button, how) {
+    $('#title').textContent = title; $('#msg').textContent = msg; $('#start').textContent = button;
+    $('#how').hidden = !how; $('#menu').hidden = false; hero(); $('#menu').scrollTop = 0; $('#start').focus({ preventScroll: true });
+  }
+
+  function stopInput() {
+    for (const f of s.me) { f.charging = false; f.charge = 0; f.moving = false; f.dest = null; }
+    drag = null; space = null; keys.clear();
+  }
+
+  function pause() {
+    if (mode !== 'play') return;
+    mode = 'pause'; stopInput(); hud();
+    sheet('잠깐 쉬어요', '', '이어서 하기', true);
+  }
+
+  $('#start').onclick = () => {
+    try { audio ||= new AudioContext(); audio.resume(); } catch { /* 소리 없이 진행 */ }
+    if (mode === 'clear') { s = G.create(s.stage + 1, s.score); sel = 0; }
+    else if (mode === 'over') { s = G.create(); sel = 0; }
+    mode = 'play'; $('#menu').hidden = true; cv.focus(); hud();
+  };
+
+  function finish() {
+    mode = s.status; stopInput();
+    const record = s.score > best;
+    if (record) { best = s.score; save(BEST, best); }
+    if (mode === 'clear') sheet(`${s.stage}단계 성공!`, `지금까지 ${s.score}점 · 다음은 ${lookOf(s.stage + 1).name}`, '다음 단계', false);
+    else sheet('흠뻑 젖었어요', `${s.stage}단계 · ${s.score}점${record ? ' · 새 최고 기록!' : ` · 최고 ${best}점`}`, '다시 하기', false);
+    hud();
+  }
+
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (mode === 'play') {
+      t += dt;
+      const f = s.me[sel];
+      const kx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ky = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+      if (kx || ky) { f.dest = null; G.follow(f, f.x + kx * 100, f.y + ky * 100, dt); }
+      for (const m of s.me) if (m.dest) G.follow(m, m.dest.x, m.dest.y, dt);
+      G.update(s, dt);
+      if (dt) for (const m of [...s.me, ...s.foes]) {
+        const k = Math.min(1, dt * 12);
+        m.vx = (m.vx || 0) + ((m.x - (m.px ?? m.x)) / dt - (m.vx || 0)) * k;
+        m.vy = (m.vy || 0) + ((m.y - (m.py ?? m.y)) / dt - (m.vy || 0)) * k;
+        m.px = m.x; m.py = m.y;
+      }
+      if (s.me[sel].out) sel = Math.max(0, s.me.findIndex(m => !m.out));
+      s.events.splice(0).forEach(beep);
+      draw(); hud();
+      if (s.status !== 'play') finish();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  const cancel = f => { f.charging = false; f.charge = 0; };
+  const letGo = f => (f.charge < .15 ? cancel(f) : G.release(s, f));
+  const point = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
+  cv.addEventListener('pointerdown', e => {
+    if (mode !== 'play' || drag) return;
+    const p = point(e);
+    // 손가락이 굵어도 잡히게 넉넉히, 가장 가까운 한 명
+    const f = s.me.filter(m => !m.out).map(m => [Math.hypot(m.x - p.x, m.y - p.y), m]).sort((a, b) => a[0] - b[0])[0];
+    if (!f || f[0] > 36) return;
+    sel = s.me.indexOf(f[1]);
+    drag = { id: e.pointerId, f: f[1], dx: f[1].x - p.x, dy: f[1].y - p.y };
+    f[1].dest = null;
+    cv.setPointerCapture(e.pointerId); G.startCharge(f[1]);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    const p = point(e); drag.f.dest = { x: p.x + drag.dx, y: p.y + drag.dy };
+  });
+  cv.addEventListener('pointerup', e => { if (drag?.id !== e.pointerId) return; letGo(drag.f); drag = null; });
+  cv.addEventListener('pointercancel', e => { if (drag?.id !== e.pointerId) return; cancel(drag.f); drag = null; });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape') { if (!$('#settings').hidden) $('#close').click(); else pause(); return; }
+    if (mode !== 'play' || e.target.closest('button')) return;
+    if (['1', '2', '3'].includes(e.key)) { if (space) { cancel(space); space = null; } if (!s.me[e.key - 1].out) sel = e.key - 1; }
+    else if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); }
+    else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && G.startCharge(s.me[sel])) space = s.me[sel]; }
+  });
+  addEventListener('keyup', e => {
+    keys.delete(e.key);
+    if (e.code === 'Space' && space) { if (mode === 'play') letGo(space); space = null; }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('blur', pause);
+
+  // 설정
+  const info = () => { $('#device').textContent = '화면 정보: ' + AppSettings.device(); };
+  const paint = () => document.querySelectorAll('[data-opt] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.opt] === (b.dataset.v === '1')));
+  document.querySelectorAll('[data-opt] button').forEach(b => (b.onclick = () => { opt[b.parentNode.dataset.opt] = b.dataset.v === '1'; save(OPT, JSON.stringify(opt)); paint(); }));
+  const behind = on => ['.bar', 'main', '#menu'].forEach(q => ($(q).inert = on));
+  $('#gear').onclick = () => { pause(); AppSettings.render($('#display')); paint(); behind(true); $('#settings').hidden = false; info(); $('#close').focus(); };
+  $('#close').onclick = () => { $('#settings').hidden = true; behind(false); $('#gear').focus(); };
+  let sure = 0;
+  $('#wipe').onclick = e => {
+    const b = e.target;
+    if (!sure) { b.textContent = '한 번 더 누르면 지워요'; sure = setTimeout(() => { sure = 0; b.textContent = '최고 기록 지우기'; }, 4000); return; }
+    clearTimeout(sure); sure = 0; best = 0; save(BEST, 0); b.textContent = '지웠어요'; hud();
+  };
+  $('#pause').onclick = pause;
+
+  addEventListener('resize', () => { resize(); info(); });
+  addEventListener('settingschange', () => { resize(); hero(); info(); });
+  new ResizeObserver(resize).observe(cv.parentElement);
+  sheet('물풍선 대작전', best ? `최고 기록 ${best}점` : '우리 팀 3명으로 상대를 모두 적셔요!', '시작하기', true);
+  hud(); resize(); requestAnimationFrame(frame);
+})();

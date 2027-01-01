@@ -1,0 +1,45 @@
+/* 색: 앱에 맞게 값만 바꾼다. 앱의 모든 색은 이 변수로 쓴다 */
+:root{
+  color-scheme:light;
+  --page:#f2f5f6;--card:#fff;--ink:#1b2730;--ink2:#56646f;--line:#d6dde1;--soft:#e8edf0;
+  --main:#27333f;--on-main:#fff;--pick:#fff;--danger:#a13c12;
+  --fs:1; /* 글자 크기 설정값. settings.js 가 바꾼다 */
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --page:#12181d;--card:#1c242b;--ink:#eef2f4;--ink2:#a9b5bd;--line:#36424b;--soft:#2a343c;
+  --main:#dbe5eb;--on-main:#17212a;--pick:#4a5963;--danger:#ffab85;
+}
+
+/* 자동 조절: 폭 320px 에서 약 15.4px, 390px 에서 16px, 넓은 화면에서 최대 18px. 여기에 글자 크기 설정을 곱한다 */
+html{font-size:calc(clamp(.94rem,.805rem + .8vw,1.125rem)*var(--fs));-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:400 1rem/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #3b8eea;outline-offset:2px}
+img,video{display:block;max-width:100%;height:auto}
+
+/* 사진: 화면 폭에만 맞춘다. 글자 크기 설정을 나눠서 없앤다 */
+.photo{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:.75rem;background:var(--soft)}
+.thumb{width:calc(4.5rem/var(--fs));height:calc(4.5rem/var(--fs));object-fit:cover;border-radius:.6rem;flex:none}
+/* 카드 목록: 폭이 넓으면 단이 늘어난다 */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));gap:.75rem}
+
+.btn{min-height:max(2.75rem,44px);padding:.4rem 1rem;border:1px solid var(--line);border-radius:.65rem;background:var(--card);font-weight:600;cursor:pointer}
+.btn.main{background:var(--main);color:var(--on-main);border-color:transparent}
+.btn.danger{color:var(--danger)}
+
+/* 설정 화면 */
+.settings{max-width:40rem;margin:auto;padding:1rem;display:grid;gap:.75rem}
+.settings section{background:var(--card);border-radius:.75rem;padding:1.1rem 1rem}
+.settings h2{margin:0 0 .2rem;font-size:1.1rem;font-weight:800}
+.set{padding:.8rem 0;border-top:1px solid var(--soft)}
+.set:first-of-type{border-top:0}
+.set>b{display:block;margin-bottom:.5rem}
+.set p{margin:.45rem 0 0;font-size:.87rem;color:var(--ink2)}
+.pick{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:.7rem;background:var(--soft)}
+.pick button{min-height:max(2.5rem,40px);padding:.2rem .1rem;border:0;border-radius:.55rem;background:none;font-weight:600;color:var(--ink2);cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--pick);color:var(--ink);box-shadow:0 1px 2px #0003}
+/* 좁은 화면에서 글자를 키우면 네 칸을 두 줄로 */
+@media(max-width:480px){:root:is([data-text=l],[data-text=xl]) .pick.n4{grid-auto-flow:row;grid-template-columns:1fr 1fr}}
+@media(max-width:355px){.pick.n4{grid-auto-flow:row;grid-template-columns:1fr 1fr}}
