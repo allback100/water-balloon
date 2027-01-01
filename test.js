@@ -55,4 +55,29 @@ for (const y of [304, 470, 520]) {
   for (let i = 0; i < 600; i++) { G.update(s, 1 / 60); top = Math.min(top, a.y - 14 - G.reach(a, a.charge)); if (a.charge > 0.99) full = true; if (full) low = Math.min(low, a.charge); }
   assert(top >= 31.9 && top < 40, '맨 뒤 줄까지만'); assert(low > 0.15 && low < 0.25, '다시 내려온다');
 }
+// 강화: 단계가 바뀌어도 남고, 끝까지 올린 것은 다시 나오지 않는다
+s = G.create(4, 0, Math.random, { hp: 2, arm: 1, bag: 1, run: 3, guard: 1 }); a = s.me[0];
+assert.deepEqual([a.hp, a.max, a.ammo, a.maxAmmo, a.shield], [140, 140, 4, 4, true]);
+G.startCharge(a); a.charge = 1; G.release(s, a); assert.equal(s.balloons[0].dmg, 66);
+for (let i = 0; i < 30; i++) { const o = G.offer(s); assert.equal(new Set(o).size, 3); assert(!o.includes('run') && !o.includes('guard')); }
+s.perks = { ...G.PERKS }; assert.deepEqual(G.offer(s), []); s.perks.hp = 2; assert.deepEqual(G.offer(s), ['hp']);
+// 대장전은 3단계마다
+for (let st = 1; st < 20; st++) assert.equal(G.create(st).foes.filter(f => f.boss).length, st % 3 ? 0 : 1);
+s = G.create(3, 0, () => 0.5); f = s.foes.find(f => f.boss); assert.equal(f.hp, 230); G.soak(s, f, 230); assert(f.out); assert.equal(s.items.length, 1, '대장은 꼭 떨어뜨린다');
+// 바람: 해변에서만 불고, 미리 보이는 자리에 떨어진다
+s = calm(); run(s, 3); assert.equal(s.wind, 0);
+s = calm(); s.arena = 'beach'; s.windIn = 999; s.wind = s.windTo = 30; a = s.me[1]; s.foes.forEach(f => (f.x = 30)); G.startCharge(a); a.charge = 1; G.release(s, a);
+let lx; for (let i = 0; i < 300 && s.balloons.length; i++) { lx = s.balloons[0].x; G.update(s, 1 / 120); } assert(Math.abs(lx - a.x - 30) < 1);
+// 물기둥: 알린 뒤에 솟고, 비키면 안 맞는다
+for (const flee of [false, true]) {
+  s = calm(); s.arena = 'night'; s.jetIn = 0; run(s, 0.1); assert.equal(s.jets.length, 2); const j = s.jets[0], m = s.me.find(m => m.x === j.x);
+  assert.equal(m.hp, 100); if (flee) m.dest = { x: m.x + 50, y: m.y }; run(s, 1.6); assert.equal(m.hp, flee ? 100 : 75);
+}
+// 보이는 표시 밖이면 안 맞고, 점수는 실제로 깎은 HP 만큼만
+s = calm(); a = s.me[0]; s.arena = 'night'; s.jetIn = 999; s.jets = [{ x: a.x, y: a.y - 23, p: 0 }]; run(s, 1.6); assert.equal(a.hp, 100);
+s.jets = [{ x: a.x, y: a.y - 20, p: 0 }]; run(s, 1.6); assert.equal(a.hp, 75);
+s = calm(); s.foes[0].hp = 10; G.soak(s, s.foes[0], 90); assert.equal(s.score, 55);
+// 연속 맞히기: 4초 안에 이어야 한다
+s = calm(); f = s.foes[0]; f.max = f.hp = 999; const throwAt = () => { const m = s.me[0]; m.x = f.x; m.ammo = 3; G.startCharge(m); m.charge = aim(m, f.y); G.release(s, m); run(s, 1.5); };
+throwAt(); assert.equal(s.combo, 1); throwAt(); assert.equal(s.combo, 2); run(s, 4.1); assert.equal(s.combo, 0);
 console.log('ok');
