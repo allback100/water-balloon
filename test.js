@@ -77,6 +77,12 @@ for (const flee of [false, true]) {
 s = calm(); a = s.me[0]; s.arena = 'night'; s.jetIn = 999; s.jets = [{ x: a.x, y: a.y - 23, p: 0 }]; run(s, 1.6); assert.equal(a.hp, 100);
 s.jets = [{ x: a.x, y: a.y - 20, p: 0 }]; run(s, 1.6); assert.equal(a.hp, 75);
 s = calm(); s.foes[0].hp = 10; G.soak(s, s.foes[0], 90); assert.equal(s.score, 55);
+// 나라: 기능이 하나씩 있고 레벨마다 세진다
+assert.deepEqual([0, 2, 3, 8, 16, 28, 999].map(G.levelOf), [1, 1, 2, 3, 4, 5, 5]);
+const mine = (nation, lv) => { const s = G.create(1, 0, () => 0.5, {}, { nation, lv }), m = s.me[0]; return { kr: m.fast, us: m.arm, br: m.run, jp: m.wide, fr: s.covers[0].hp, au: m.hp }; };
+const plain = mine(undefined, 1);
+for (const k in G.NATIONS) for (let lv = 1; lv <= 5; lv++) { const v = mine(k, lv); assert(v[k] > (lv > 1 ? mine(k, lv - 1) : plain)[k], k + lv); for (const o in plain) if (o !== k) assert.equal(v[o], plain[o]); }
+assert.equal(mine('fr', 5).fr, 8); assert.equal(G.create(1, 0, () => 0.5, {}, { nation: 'fr', lv: 5 }).covers[2].hp, 3, '상대 방벽은 그대로');
 // 연속 맞히기: 4초 안에 이어야 한다
 s = calm(); f = s.foes[0]; f.max = f.hp = 999; const throwAt = () => { const m = s.me[0]; m.x = f.x; m.ammo = 3; G.startCharge(m); m.charge = aim(m, f.y); G.release(s, m); run(s, 1.5); };
 throwAt(); assert.equal(s.combo, 1); throwAt(); assert.equal(s.combo, 2); run(s, 4.1); assert.equal(s.combo, 0);

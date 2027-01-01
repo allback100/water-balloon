@@ -8,7 +8,27 @@
   try { const o = JSON.parse(load(OPT)); for (const k in opt) if (typeof o?.[k] === 'boolean') opt[k] = o[k]; } catch { /* 기본값 */ }
   let best = Math.max(0, Math.floor(Number(load(BEST))) || 0);
 
-  let s = G.create(), mode = 'load', scale = 1, view = G.H, last = 0, t = 0, drag = null, space = null, walk = null, sel = 0, audio;
+  // 고른 나라와 선수, 나라마다 이긴 횟수
+  const TEAM = 'waterballoon-team-v1', MEN = ['준', '에마', '마커스', '유나'];
+  const NATION = {
+    kr: ['대한민국', '빠른 손', v => `풍선이 ${pct(v)}% 빨리 채워져요`], us: ['미국', '강속구', v => `피해가 ${pct(v)}% 커져요`],
+    br: ['브라질', '날쌘 발', v => `${pct(v)}% 빨리 달려요`], jp: ['일본', '넓은 물보라', v => `물이 ${pct(v)}% 넓게 터져요`],
+    fr: ['프랑스', '단단한 방벽', v => `방벽이 ${3 + v}번까지 막아요`], au: ['호주', '강한 체력', v => `HP가 ${v} 많아요`],
+  };
+  const pct = v => Math.round(v * 100);
+  const club = { nation: 'kr', men: [1, 2, 3], wins: {} };
+  try {
+    const o = JSON.parse(load(TEAM));
+    if (typeof o?.nation === 'string' && Object.hasOwn(NATION, o.nation)) club.nation = o.nation;
+    if (Array.isArray(o?.men) && o.men.length === 3 && o.men.every(m => [1, 2, 3, 4].includes(m))) club.men = o.men;
+    for (const k in NATION) if (Number.isSafeInteger(o?.wins?.[k]) && o.wins[k] > 0) club.wins[k] = o.wins[k];
+  } catch { /* 기본값 */ }
+  const keep = () => save(TEAM, JSON.stringify(club));
+  const winsOf = k => club.wins[k] || 0;
+  const team = () => ({ nation: club.nation, lv: G.levelOf(winsOf(club.nation)) });
+  const fresh = () => G.create(1, 0, Math.random, {}, team());
+
+  let s = fresh(), mode = 'load', scale = 1, view = G.H, last = 0, t = 0, drag = null, space = null, walk = null, sel = 0, audio;
   const keys = new Set();
 
   function beep(type) {
@@ -47,15 +67,15 @@
     for (const it of s.items) Art.item(ctx, { ...it, t });
     // 누르는 동안 떨어질 자리를 보여준다
     for (const f of s.me) if (f.charging) for (const side of f.triple ? [-1, 0, 1] : [0]) {
-      const y = f.y - 14 - G.reach(f, f.charge), r = f.big ? 30 : 16;
+      const y = f.y - 14 - G.reach(f, f.charge), r = (f.big ? 30 : 16) * f.wide;
       ctx.beginPath(); ctx.ellipse(f.x + side * 55 + s.wind, y, r, r * .6, 0, 0, 7);
       ctx.lineWidth = 4; ctx.strokeStyle = '#04203a88'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
     // 아래에 있는 것이 앞에 보이게 방벽과 캐릭터를 함께 정렬한다
-    const people = [...s.me, ...s.foes].map((f, i) => ({ y: f.y, go: () => Art.fighter(ctx, { ...f, hp: (f.hp / f.max) * 100, skin: (i % 2) + 1, phase: i * 1.7, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, selected: s.me[sel] === f, t }) }));
+    const people = [...s.me, ...s.foes].map((f, i) => ({ y: f.y, go: () => Art.fighter(ctx, { ...f, hp: (f.hp / f.max) * 100, skin: i < 3 ? club.men[i] : (i % 2) + 1, phase: i * 1.7, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, selected: s.me[sel] === f, t }) }));
     const walls = s.covers.filter(c => c.hp > 0).map(c => ({ y: c.y, go: () => Art.cover(ctx, c) }));
     [...people, ...walls].sort((a, b) => a.y - b.y).forEach(o => o.go());
-    for (const f of [...s.foes, ...s.me]) if (!f.out) Art.status(ctx, { ...f, hp: f.hp / f.max, effects: ['power', 'speed', 'triple', 'big'].filter(k => f[k]), t });
+    for (const f of [...s.foes, ...s.me]) if (!f.out) Art.status(ctx, { ...f, nation: f.team === 'me' && s.team.nation, hp: f.hp / f.max, effects: ['power', 'speed', 'triple', 'big'].filter(k => f[k]), t });
     for (const b of s.balloons) Art.balloon(ctx, { ...b, t });
     for (const p of s.splashes) Art.splash(ctx, p);
     Art.wind(ctx, { wind: s.wind, t, vh: view, H: G.H });
@@ -93,6 +113,24 @@
       $('#perks').append(b);
     }
   }
+  // 나라와 선수 고르기(시작 전과 게임이 끝난 뒤)
+  function picker() {
+    const tile = (size, h, show, html, on, click, label) => {
+      const b = document.createElement('button'), c = document.createElement('canvas'), text = document.createElement('span');
+      c.width = size; c.height = h; show(c.getContext('2d')); text.innerHTML = html;
+      b.type = 'button'; b.className = 'btn'; if (on !== null) b.setAttribute('aria-pressed', on); b.append(c, text); if (label) b.setAttribute('aria-label', label);
+      b.onclick = () => { const box = b.parentNode, i = [...box.children].indexOf(b); click(); keep(); if (mode === 'ready') s = fresh(); picker(); draw(); box.children[i].focus({ preventScroll: true }); };
+      return b;
+    };
+    $('#nations').replaceChildren(...Object.entries(NATION).map(([k, [name]]) => tile(96, 64, c => Art.flag(c, k, 0, 0, 96), `${name}<small>Lv.${G.levelOf(winsOf(k))}</small>`, k === club.nation, () => { club.nation = k; })));
+    $('#men').replaceChildren(...club.men.map((m, i) => tile(160, 160, c => Art.person(c, m, 160), `${MEN[m - 1]}<small>눌러서 교체</small>`, null, () => { club.men[i] = (m % MEN.length) + 1; }, `${i + 1}번 자리 ${MEN[m - 1]}, 눌러서 교체`)));
+    $('#skill').textContent = skill();
+  }
+  function skill() {
+    const k = club.nation, lv = G.levelOf(winsOf(k)), [, title, say] = NATION[k];
+    return `${title} Lv.${lv}: ${say(G.bonus(k, lv))}. ` + (lv < G.NEED.length ? `${G.NEED[lv] - winsOf(k)}승 더 하면 Lv.${lv + 1}: ${say(G.bonus(k, lv + 1))}.` : '최고 레벨이에요.');
+  }
+
   const owned = () => Object.entries(s.perks).map(([k, lv]) => `${PERK[k][0]} ${lv}`).join(', ');
 
   function hud() {
@@ -103,6 +141,7 @@
 
   function sheet(title, msg, button, how, list = []) {
     perks(list);
+    $('#team').hidden = !(mode === 'ready' || mode === 'over'); if (!$('#team').hidden) picker();
     $('#title').textContent = title; $('#msg').textContent = msg; $('#start').textContent = button;
     $('#how').hidden = $('#items').hidden = !how; $('#menu').hidden = false; $('#menu').scrollTop = 0; ($('#perks button') || $('#start')).focus({ preventScroll: true });
   }
@@ -115,25 +154,31 @@
   function pause() {
     if (mode !== 'play') return;
     mode = 'pause'; stopInput(); hud();
-    sheet('잠깐 쉬어요', owned() && '강화: ' + owned(), '이어서 하기', true);
+    sheet('잠깐 쉬어요', `${NATION[s.team.nation][0]} Lv.${s.team.lv}${owned() && ' · 강화: ' + owned()}`, '이어서 하기', true);
   }
 
   $('#start').onclick = () => {
     try { audio ||= new AudioContext(); audio.resume(); } catch { /* 소리 없이 진행 */ }
     if (mode === 'clear') {
-      s = G.create(s.stage + 1, s.score, Math.random, pick ? { ...s.perks, [pick]: (s.perks[pick] || 0) + 1 } : s.perks); sel = 0;
+      s = G.create(s.stage + 1, s.score, Math.random, pick ? { ...s.perks, [pick]: (s.perks[pick] || 0) + 1 } : s.perks, team()); sel = 0;
       s.pops.push({ x: G.W / 2, y: G.MID, text: (G.isBoss(s.stage) ? '대장 등장! ' : '') + RULE[s.arena], team: 'me', p: -1.5 });
     }
-    else if (mode === 'over') { s = G.create(); sel = 0; }
+    else if (mode === 'over' || mode === 'ready') { s = fresh(); sel = 0; }
     mode = 'play'; $('#menu').hidden = true; cv.focus(); hud();
   };
 
   function finish() {
     mode = s.status; stopInput();
     const list = mode === 'clear' ? G.offer(s) : [];
+    let up = '';
+    if (mode === 'clear') { // 이긴 나라가 자란다. 대장을 이기면 2승
+      const k = s.team.nation, was = G.levelOf(winsOf(k)); club.wins[k] = winsOf(k) + (G.isBoss(s.stage) ? 2 : 1); keep();
+      const lv = G.levelOf(club.wins[k]);
+      up = lv > was ? `${NATION[k][0]} 레벨 업! Lv.${lv}: ${NATION[k][2](G.bonus(k, lv))}. ` : '';
+    }
     const record = s.score > best;
     if (record) { best = s.score; save(BEST, best); }
-    if (mode === 'clear') sheet(`${s.stage}단계 성공!`, `${s.score}점 · 다음은 ${lookOf(s.stage + 1).name}${G.isBoss(s.stage + 1) ? ' 대장전' : ''}. ${RULE[G.arenaOf(s.stage + 1)]}.${list.length ? ' 강화를 하나 고르세요.' : ''}`, '다음 단계', false, list);
+    if (mode === 'clear') sheet(`${s.stage}단계 성공!`, `${up}${s.score}점 · 다음은 ${lookOf(s.stage + 1).name}${G.isBoss(s.stage + 1) ? ' 대장전' : ''}. ${RULE[G.arenaOf(s.stage + 1)]}.${list.length ? ' 강화를 하나 고르세요.' : ''}`, '다음 단계', false, list);
     else sheet('흠뻑 젖었어요', `${s.stage}단계 · ${s.score}점${record ? ' · 새 최고 기록!' : ` · 최고 ${best}점`}`, '다시 하기', false);
     hud();
   }
@@ -207,8 +252,8 @@
   let sure = 0;
   $('#wipe').onclick = e => {
     const b = e.target;
-    if (!sure) { b.textContent = '한 번 더 누르면 지워요'; sure = setTimeout(() => { sure = 0; b.textContent = '최고 기록 지우기'; }, 4000); return; }
-    clearTimeout(sure); sure = 0; best = 0; save(BEST, 0); b.textContent = '지웠어요'; hud();
+    if (!sure) { b.textContent = '한 번 더 누르면 지워요'; sure = setTimeout(() => { sure = 0; b.textContent = '기록과 나라 레벨 지우기'; }, 4000); return; }
+    clearTimeout(sure); sure = 0; best = 0; save(BEST, 0); club.wins = {}; keep(); if (!$('#team').hidden) picker(); b.textContent = '지웠어요'; hud();
   };
   $('#pause').onclick = pause;
   // 안드로이드 앱(android-app/App.js)이 부른다. back 은 할 일이 있었으면 true
@@ -230,7 +275,7 @@
   hud();
   const start = $('#start');
   start.disabled = true; start.textContent = '불러오는 중…';
-  Art.load().then(() => { mode = 'ready'; start.textContent = '시작하기'; legend(); resize(); requestAnimationFrame(frame); },
+  Art.load().then(() => { mode = 'ready'; start.textContent = '시작하기'; $('#team').hidden = false; picker(); legend(); resize(); requestAnimationFrame(frame); },
     () => { $('#msg').textContent = '그림을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; start.textContent = '다시 불러오기'; start.onclick = () => location.reload(); })
     .finally(() => { start.disabled = false; });
 })();

@@ -1,6 +1,6 @@
 # 이어받기 (2027-01-01)
 
-앱: 물풍선 대작전 (웹 v0.4.0). 폴더 이름 new-app은 임시.
+앱: 물풍선 대작전 (웹 v0.5.0). 폴더 이름 new-app은 임시.
 GitHub allback100/water-balloon, main 에 올리면 Pages 자동 반영: https://allback100.github.io/water-balloon/
 
 - 규칙 `logic.js`, 화면·입력 `main.js`, 그림 그리기 `art.js`, 이미지 `assets/`(GPT 제작, 규격 `ASSET_BRIEF.md`), 꾸밈 `theme.css`, 설정 `settings.js`
@@ -9,7 +9,8 @@ GitHub allback100/water-balloon, main 에 올리면 Pages 자동 반영: https:/
 - 파일을 고쳐 올릴 때 `index.html`과 `art.js`의 `?v=` 숫자를 함께 올린다(옛 파일이 섞이지 않게)
 - 디자인 방향: 유아틱하지 않게, 성인 선수·리조트 풀장 스타일(사용자 요청)
 - 0.4.0: 단계 사이 강화 6종(PERKS), 3단계마다 대장전, 해변 바람, 밤 물기둥, 4초 안 연속 맞히기
-- GPT 검증에서 남긴 것: 팀원이 겹치면 골라 잡기 어려움, 초당 20프레임 미만이면 게임 전체가 느려짐, 물기둥으로 쓰러진 상대도 점수를 줌
+- 0.5.0: 나라 6곳(NATIONS, 고유 기능 하나씩, 이긴 횟수로 1~5레벨, 대장 2승), 선수 4명 중 세 자리 고르기. 저장 키 waterballoon-team-v1
+- GPT 검증에서 남긴 것: 두 탭을 동시에 켜면 나중에 저장한 승수만 남음, 저장이 막혀도 안내가 없음, 팀원이 겹치면 골라 잡기 어려움, 초당 20프레임 미만이면 게임 전체가 느려짐, 물기둥으로 쓰러진 상대도 점수를 줌
 - 남은 작업: 실제 폰에서 손맛·난이도·소리·진동 확인
 - 안드로이드 앱: `android-app/`(웹 주소를 여는 Expo 껍데기, io.github.allback100.waterballoon). 이 폴더가 바뀌어 main 에 올라가면 Actions가 APK를 만들어 Releases에 올린다.
   받는 주소: https://github.com/allback100/water-balloon/releases/latest/download/water-balloon.apk (개인 설치용 서명. 플레이 스토어용 AAB와 업로드 키는 아직 없음)

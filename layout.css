@@ -36,3 +36,13 @@ main{overflow:hidden;min-width:0}
 /* 고르기 전에는 카드를 덮지 않게 맨 아래에 둔다 */
 #start:disabled{position:static;filter:grayscale(.8);opacity:.7}
 #hero[hidden]{display:none}
+#team{display:grid;gap:.5rem}
+#team[hidden]{display:none}
+#team h2{margin:.2rem 0 0;font-size:1.05rem}
+#nations,#men{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+#team .btn{display:grid;justify-items:center;gap:.2rem;padding:.45rem .2rem;height:auto;line-height:1.25;font-size:.9rem;overflow-wrap:anywhere}
+#team .btn[aria-pressed=true]{background:var(--pick);outline:.2rem solid var(--main)}
+#team small{display:block;font-size:.78rem}
+#nations canvas{width:3rem;height:2rem}
+#men canvas{width:4.6rem;height:4.6rem;max-width:100%}
+#skill{min-height:4.2em;font-size:.92rem;line-height:1.4}

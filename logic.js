@@ -5,6 +5,11 @@
   const ITEMS = { big: '큰 풍선', triple: '세 갈래', power: '파워 업', speed: '빠른 발', shield: '우산', towel: '수건' };
   // 단계를 깰 때 하나씩 고르는 강화. 숫자는 최대 단계
   const PERKS = { hp: 3, arm: 3, bag: 2, run: 3, guard: 1, luck: 3 };
+  // 나라마다 고유 기능 하나. 1레벨 값과 레벨마다 늘어나는 값
+  const NATIONS = { kr: [0.25, 0.15], us: [0.08, 0.05], br: [0.12, 0.07], jp: [0.15, 0.1], fr: [1, 1], au: [15, 10] };
+  const NEED = [0, 3, 8, 16, 28]; // 이만큼 이기면 1~5레벨
+  const levelOf = wins => NEED.filter(n => wins >= n).length;
+  const bonus = (nation, lv) => Math.round((NATIONS[nation][0] + NATIONS[nation][1] * (lv - 1)) * 100) / 100;
   const arenaOf = stage => ['pool', 'beach', 'night'][(stage - 1) % 3];
   const isBoss = stage => stage % 3 === 0;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -17,10 +22,10 @@
   const damage = (charge, boosted) => Math.round((30 + 30 * clamp(charge, 0, 1)) * (boosted ? 1.5 : 1));
   const pop = (s, f, text) => s.pops.push({ x: f.x, y: f.y - 52, text, team: f.team, p: 0 });
 
-  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, max: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, arm: 1, run: 1, maxAmmo: AMMO, boss: false, think: 0, tx: x, ty: y });
+  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, max: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, arm: 1, run: 1, maxAmmo: AMMO, wide: 1, fast: 1, boss: false, think: 0, tx: x, ty: y });
 
   // 뒤에 숨는 방벽. 상대 풍선만 막고(우리 풍선은 넘어간다), 세 번 맞으면 사라진다
-  const coverSet = () => [['me', 95, 405], ['me', 265, 405], ['foe', 95, 190], ['foe', 265, 190]].map(([team, x, y]) => ({ team, x, y, hp: 3 }));
+  const coverSet = () => [['me', 95, 405], ['me', 265, 405], ['foe', 95, 190], ['foe', 265, 190]].map(([team, x, y]) => ({ team, x, y, hp: 3, max: 3 }));
   const blocks = (c, b) => c.hp > 0 && c.team !== b.team && Math.abs(b.x - c.x) < 32 && Math.abs(b.y - c.y) < 12;
 
   // 아직 끝까지 올리지 않은 강화 가운데 세 가지
@@ -30,18 +35,21 @@
     return out;
   }
 
-  function mate(i, p) {
-    const f = fighter('me', 80 + i * 100, 470), lv = k => p[k] || 0;
-    f.hp = f.max = MAXHP + 20 * lv('hp'); f.arm = 1 + 0.1 * lv('arm'); f.ammo = f.maxAmmo = AMMO + lv('bag');
-    f.run = 1 + 0.1 * lv('run'); f.shield = lv('guard') > 0;
+  function mate(i, p, { nation, lv: level = 1 }) {
+    const f = fighter('me', 80 + i * 100, 470), lv = k => p[k] || 0, own = k => (nation === k ? bonus(k, level) : 0);
+    f.hp = f.max = MAXHP + 20 * lv('hp') + own('au'); f.arm = (1 + 0.1 * lv('arm')) * (1 + own('us'));
+    f.wide = 1 + own('jp'); f.fast = 1 + own('kr'); f.ammo = f.maxAmmo = AMMO + lv('bag');
+    f.run = (1 + 0.1 * lv('run')) * (1 + own('br')); f.shield = lv('guard') > 0;
     return f;
   }
 
-  function create(stage = 1, score = 0, rnd = Math.random, perks = {}) {
+  function create(stage = 1, score = 0, rnd = Math.random, perks = {}, team = {}) {
     const n = isBoss(stage) ? Math.min(4, 2 + Math.floor(stage / 9)) : Math.min(6, 3 + Math.floor((stage - 1) / 3)), arena = arenaOf(stage);
+    const covers = coverSet();
+    if (team.nation === 'fr') for (const c of covers) if (c.team === 'me') c.hp = c.max += bonus('fr', team.lv);
     return {
-      stage, score, rnd, perks, arena, wind: 0, windTo: 0, windIn: 0, jets: [], jetIn: 5, combo: 0, comboT: 0, status: 'play', covers: coverSet(), balloons: [], splashes: [], items: [], pops: [], events: [], itemIn: 6,
-      me: [0, 1, 2].map(i => mate(i, perks)),
+      stage, score, rnd, perks, team, arena, wind: 0, windTo: 0, windIn: 0, jets: [], jetIn: 5, combo: 0, comboT: 0, status: 'play', covers, balloons: [], splashes: [], items: [], pops: [], events: [], itemIn: 6,
+      me: [0, 1, 2].map(i => mate(i, perks, team)),
       foes: Array.from({ length: n }, (_, i) => {
         const f = fighter('foe', (W / (n + 1)) * (i + 1), 90 + (i % 2) * 60);
         f.think = 1 + rnd() * 2; f.hp = f.max = MAXHP + 10 * Math.max(0, stage - 10);
@@ -77,7 +85,7 @@
     if (able(f) && f.ammo >= 1) {
       const dir = f.team === 'me' ? -1 : 1;
       const y = f.y + dir * 14, dmg = Math.round(damage(f.charge, f.power > 0) * f.arm);
-      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, wind: s.wind, dist: reach(f, f.charge), gone: 0, z: 14, big: f.big, dmg });
+      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, wide: f.wide, wind: s.wind, dist: reach(f, f.charge), gone: 0, z: 14, big: f.big, dmg });
       f.ammo--; f.big = f.triple = false; s.events.push('throw'); f.throwT = 0.3;
     }
     f.charge = 0;
@@ -117,7 +125,7 @@
   }
 
   function burst(s, b, direct) {
-    const r = b.big ? 58 : 32, targets = b.team === 'me' ? s.foes : s.me;
+    const r = (b.big ? 58 : 32) * b.wide, targets = b.team === 'me' ? s.foes : s.me;
     s.splashes.push({ x: b.x, y: b.y, r, p: 0 }); s.events.push('splash');
     let wet = direct ? soak(s, direct, b.dmg) : false;
     for (const f of targets) if (f !== direct && !f.out && Math.hypot(f.x - b.x, f.y - b.y) < r + 6) wet = soak(s, f, Math.round(b.dmg / 2)) || wet;
@@ -189,7 +197,7 @@
       f.stun = Math.max(0, f.stun - dt);
       f.power = Math.max(0, f.power - dt); f.speed = Math.max(0, f.speed - dt);
       f.throwT = Math.max(0, (f.throwT || 0) - dt);
-      if (f.ammo < f.maxAmmo && !f.charging) { f.refill += dt * (f.speed > 0 ? 2 : 1); if (f.refill >= REFILL) { f.ammo++; f.refill = 0; } }
+      if (f.ammo < f.maxAmmo && !f.charging) { f.refill += dt * f.fast * (f.speed > 0 ? 2 : 1); if (f.refill >= REFILL) { f.ammo++; f.refill = 0; } }
     }
     for (const f of s.me) if (f.dest) follow(f, f.dest.x, f.dest.y, dt);
     for (const f of s.me) if (f.charging) { // 가득 차면 내려갔다가 다시 찬다
@@ -230,6 +238,6 @@
     else if (s.me.every(f => f.out)) s.status = 'over';
   }
 
-  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, offer, arenaOf, isBoss, MAXHP };
+  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, NATIONS, NEED, levelOf, bonus, offer, arenaOf, isBoss, MAXHP };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);

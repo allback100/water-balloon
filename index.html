@@ -11,7 +11,7 @@
 <title>물풍선 대작전</title>
 <link rel="stylesheet" href="settings.css?v=0.3.1">
 <link rel="stylesheet" href="theme.css?v=0.3.1">
-<link rel="stylesheet" href="layout.css?v=0.4.0">
+<link rel="stylesheet" href="layout.css?v=0.5.0">
 <script src="settings.js?v=0.3.1"></script>
 </head>
 <body>
@@ -26,12 +26,20 @@
   <img id="hero" src="assets/hero.webp?v=0.3.1" width="960" height="360" alt="">
   <h1 id="title">물풍선 대작전</h1>
   <p id="msg"></p>
+  <div id="team" hidden>
+    <h2 id="nh">나라 고르기</h2>
+    <div id="nations" role="group" aria-labelledby="nh"></div>
+    <p id="skill" aria-live="polite"></p>
+    <h2 id="mh">선수 고르기</h2>
+    <div id="men" role="group" aria-labelledby="mh"></div>
+  </div>
   <ul id="how">
     <li><b>끌어서</b> 피하고, <b>누르고 있다가 놓으면</b> 던져요. 짧게 톡 옮기면 던지지 않아요.</li>
     <li><b>파워:</b> 오래 누를수록 멀리, 세게 날아가요. 가득 차면 다시 줄어들어요.</li>
-    <li><b>HP:</b> 맞으면 줄고 0이 되면 탈락해요. 방벽 뒤에 숨으면 세 번까지 막아요.</li>
+    <li><b>HP:</b> 맞으면 줄고 0이 되면 탈락해요. 방벽은 세 번까지 막아요(프랑스는 더 많이).</li>
     <li>풍선은 3개씩이고 저절로 채워져요. 아이템은 다가가면 얻어요.</li>
     <li>이어서 맞히면 점수가 커지고, 단계를 깨면 <b>강화</b>를 하나 골라요.</li>
+    <li>이길수록 고른 <b>나라의 레벨</b>이 올라 고유 기능이 세져요. 대장을 이기면 2승이에요.</li>
     <li>해변은 <b>바람</b>, 밤은 <b>물기둥</b>을 조심해요. 3단계마다 <b>대장</b>이 나와요.</li>
     <li>키보드: 1~3 선택, 방향키 이동, 스페이스 던지기</li>
   </ul>
@@ -46,13 +54,13 @@
     <div class="set"><b>소리</b><div class="pick n2" data-opt="sound" role="group" aria-label="소리"><button type="button" data-v="1">켜기</button><button type="button" data-v="0">끄기</button></div></div>
     <div class="set"><b>진동</b><div class="pick n2" data-opt="vibe" role="group" aria-label="진동"><button type="button" data-v="1">켜기</button><button type="button" data-v="0">끄기</button></div><p>진동을 지원하는 기기에서만 울려요.</p></div>
   </section>
-  <section><h2>기록 관리</h2><div class="set"><button class="btn danger" id="wipe" type="button">최고 기록 지우기</button><p>설정은 그대로 남아요.</p></div></section>
-  <section><h2>앱 정보</h2><div class="set"><b>버전 0.4.0</b><p>기록과 설정은 이 기기에만 저장되고 밖으로 보내지 않아요.</p><p id="device"></p></div></section>
+  <section><h2>기록 관리</h2><div class="set"><button class="btn danger" id="wipe" type="button">기록과 나라 레벨 지우기</button><p>설정은 그대로 남아요.</p></div></section>
+  <section><h2>앱 정보</h2><div class="set"><b>버전 0.5.0</b><p>기록과 설정은 이 기기에만 저장되고 밖으로 보내지 않아요.</p><p id="device"></p></div></section>
   <button class="btn main" id="close" type="button">닫기</button>
 </div></div>
 
-<script src="art.js?v=0.4.0"></script>
-<script src="logic.js?v=0.4.0"></script>
-<script src="main.js?v=0.4.0"></script>
+<script src="art.js?v=0.5.0"></script>
+<script src="logic.js?v=0.5.0"></script>
+<script src="main.js?v=0.5.0"></script>
 </body>
 </html>

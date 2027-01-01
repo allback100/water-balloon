@@ -1,7 +1,7 @@
 // 그림 파일(assets/, 규격은 ASSET_BRIEF.md)을 canvas 에 그린다. 좌표는 논리 360x560
 (() => {
   const V = '?v=0.3.0', { sin, cos, min, max, round, floor, hypot } = Math;
-  const NAMES = ['char-blue-1', 'char-blue-2', 'char-red-1', 'char-red-2', 'covers', 'balloons', 'splash', 'items', 'rope', 'char-red-boss', 'perks', 'bg-pool', 'bg-beach', 'bg-night'];
+  const NAMES = ['char-blue-1', 'char-blue-2', 'char-blue-3', 'char-blue-4', 'flags', 'char-red-1', 'char-red-2', 'covers', 'balloons', 'splash', 'items', 'rope', 'char-red-boss', 'perks', 'bg-pool', 'bg-beach', 'bg-night'];
   const LOOKS = [{ id: 'pool', name: '리조트 풀' }, { id: 'beach', name: '한낮의 해변' }, { id: 'night', name: '밤의 워터파크' }];
   const PERK = ['hp', 'arm', 'bag', 'run', 'guard', 'luck'];
   const ITEM = ['big', 'triple', 'power', 'speed', 'shield', 'towel'];
@@ -21,9 +21,9 @@
     c.drawImage(img.rope, 0, H / 2 - 12, 360, 24);
   }
 
-  function cover(c, { x, y, hp, team }) {
+  function cover(c, { x, y, hp, max: full, team }) {
     c.fillStyle = '#04203a40'; oval(c, x, y + 15, 38, 6); c.fill();
-    cell(c, 'covers', 3 - hp, team === 'me' ? 0 : 1, 256, 192, x - 39, y + 17 - 55, 78, 58.5);
+    cell(c, 'covers', 3 - Math.ceil((3 * hp) / full), team === 'me' ? 0 : 1, 256, 192, x - 39, y + 17 - 55, 78, 58.5);
   }
 
   // 칸: 0 서기, 1~3 달리기, 4 모으기, 5 던지기, 6 맞기, 7 탈락
@@ -67,6 +67,9 @@
 
   const badge = (c, kind, x, y, d) => { const i = ITEM.indexOf(kind); cell(c, 'items', i % 3, floor(i / 3), 128, 128, x - d / 2, y - d / 2, d, d); };
   const perk = (c, kind, x, y, d) => { const i = PERK.indexOf(kind); cell(c, 'perks', i % 3, floor(i / 3), 128, 128, x - d / 2, y - d / 2, d, d); };
+  const FLAG = ['kr', 'us', 'br', 'jp', 'fr', 'au'];
+  const flag = (c, id, x, y, w) => { const i = FLAG.indexOf(id); cell(c, 'flags', i % 3, floor(i / 3), 96, 64, x, y, w, w * 2 / 3); };
+  const person = (c, skin, d) => cell(c, 'char-blue-' + skin, 0, 0, 256, 256, 0, 0, d, d);
   // 바람: 흐르는 줄무늬. 셀수록 길다
   function wind(c, { wind, t, vh, H }) {
     if (Math.abs(wind) < 4) return;
@@ -91,9 +94,10 @@
   }
 
   const bar = (c, x, y, w, h, p, color) => { c.fillStyle = '#fff'; c.fillRect(x - 1.2, y - 1.2, w + 2.4, h + 2.4); c.fillStyle = '#10243a'; c.fillRect(x, y, w, h); c.fillStyle = color; c.fillRect(x, y, w * p, h); };
-  function status(c, { x, y, team, boss, maxAmmo, hp, charge, charging, ammo, effects, t }) {
+  function status(c, { x, y, team, boss, nation, maxAmmo, hp, charge, charging, ammo, effects, t }) {
     const w = boss ? 64 : 36;
     bar(c, x - w / 2, y + 29, w, boss ? 6 : 4, hp, hp > .55 ? '#2fd673' : hp > .25 ? '#ffc933' : '#ff4b4b');
+    if (nation) flag(c, nation, x - w / 2 - 17, y + 26, 14);
     if (team === 'me') {
       for (let i = 0; i < maxAmmo; i++) { oval(c, x - (maxAmmo - 1) * 4.5 + i * 9, y + 38, 3, 3); c.fillStyle = i < ammo ? '#fff' : '#10243a66'; c.fill(); c.strokeStyle = '#10243a'; c.lineWidth = 1.2; c.stroke(); }
       if (charging) bar(c, x - 24, y - 70, 48, 6, charge, charge >= 1 ? (sin(t * 25) > 0 ? '#fff' : '#ff5a1f') : '#ff9a1f');
@@ -101,5 +105,5 @@
     effects.forEach((kind, i) => badge(c, kind, x + (x > 315 ? -31 : 31), y - 46 + i * 16, 17));
   }
 
-  window.Art = { load, LOOKS, background, cover, fighter, balloon, splash, item, badge, perk, wind, jet, status };
+  window.Art = { load, LOOKS, background, cover, fighter, balloon, splash, item, badge, perk, flag, person, wind, jet, status };
 })();
