@@ -1,9 +1,12 @@
-# 이어받기 (2026-12-31)
+# 이어받기 (2027-01-01)
 
-앱: 물풍선 대작전 (웹 초안 v0.1.0). 폴더 이름 new-app은 임시. GitHub allback100/water-balloon, main 에 올리면 Pages 자동 반영: https://allback100.github.io/water-balloon/
+앱: 물풍선 대작전 (웹 v0.3.0). 폴더 이름 new-app은 임시.
+GitHub allback100/water-balloon, main 에 올리면 Pages 자동 반영: https://allback100.github.io/water-balloon/
 
-- 규칙 `logic.js`, 화면·입력 `main.js`, 디자인(GPT 작성) `art.js` `theme.css`, 설정 `settings.js`
+- 규칙 `logic.js`, 화면·입력 `main.js`, 그림 그리기 `art.js`, 이미지 `assets/`(GPT 제작, 규격 `ASSET_BRIEF.md`), 꾸밈 `theme.css`, 설정 `settings.js`
+- 이미지 원본과 시안은 `design/`(용량이 커서 GitHub에는 올리지 않음)
 - 검사: `node test.js` / 실행: `node serve.js` → http://localhost:5191
-- GPT 검증 1회 반영함. 남겨둔 것: 9단계 이후 난이도 고정, 터치 이동이 키보드보다 빠름, 길게 끌어 피한 뒤 놓으면 던져짐(원작식 조작).
-- 남은 작업: 실제 폰에서 손맛·난이도 확인, 안드로이드 앱으로 감싸기.
-- 2027-01-01: 방벽(logic.js covers, Art.cover) 추가. 단계마다 수영장→모래사장→워터파크 순환(main.js LOOKS, themes.js).
+- 파일을 고쳐 올릴 때 `index.html`과 `art.js`의 `?v=` 숫자를 함께 올린다(옛 파일이 섞이지 않게)
+- 디자인 방향: 유아틱하지 않게, 성인 선수·리조트 풀장 스타일(사용자 요청)
+- GPT 검증에서 남긴 것: 팀원이 겹치면 골라 잡기 어려움, 경기장마다 규칙은 같음
+- 남은 작업: 실제 폰에서 손맛·난이도·소리·진동 확인, 안드로이드 앱으로 감싸기

@@ -42,4 +42,9 @@ G.startCharge(a); G.release(s, a); assert.equal(s.balloons.length, 3); assert(!a
 const x1 = a.x; G.follow(a, 300, a.y, 0.1); assert(Math.abs(a.x - x1 - G.RUN * 0.15) < 0.01, '빠른 발');
 run(s, 8.1); assert.equal(a.power, 0); assert.equal(a.speed, 0);
 s = calm(); a = s.me[0]; s.items.push({ kind: 'power', x: a.x, y: a.y, life: 7 }); run(s, 0.05); assert(a.power > 7); assert.equal(s.items.length, 0);
+// 달리는 중에도 화면 속도와 결과가 무관하다
+const dash = fps => { const s = calm(), a = s.me[0], e = s.foes[0]; a.dest = { x: 340, y: 470 }; e.x = 231; G.startCharge(e); e.charge = (470 - e.y - 104) / 380; G.release(s, e); for (let i = 0; i < fps * 2; i++) G.update(s, 1 / fps); return [a.hp, Math.round(a.x)].join(); };
+assert.equal(dash(30), dash(60)); assert.equal(dash(60), dash(120));
+s = calm(); a = s.me[0]; G.startCharge(a); a.charge = 0.8; assert(!G.startCharge(a)); assert.equal(a.charge, 0.8, '모으는 중 다시 눌러도 유지');
+assert.equal(G.create(15).foes[0].hp, 150);
 console.log('ok');

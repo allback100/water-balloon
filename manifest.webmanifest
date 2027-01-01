@@ -1,0 +1,16 @@
+{
+  "name": "물풍선 대작전",
+  "short_name": "물풍선 대작전",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c2233",
+  "theme_color": "#0c2233",
+  "icons": [
+    {
+      "src": "assets/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

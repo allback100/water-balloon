@@ -8,22 +8,22 @@
 
   // 오래 모을수록 세다: 30~60, 파워 업이면 1.5배
   const damage = (charge, boosted) => Math.round((30 + 30 * clamp(charge, 0, 1)) * (boosted ? 1.5 : 1));
-  const pop = (s, f, text) => s.pops.push({ x: f.x, y: f.y - 34, text, team: f.team, p: 0 });
+  const pop = (s, f, text) => s.pops.push({ x: f.x, y: f.y - 52, text, team: f.team, p: 0 });
 
-  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, think: 0, tx: x, ty: y });
+  const fighter = (team, x, y) => ({ team, x, y, hp: MAXHP, max: MAXHP, out: false, stun: 0, charge: 0, charging: false, moving: false, ammo: AMMO, refill: 0, shield: false, big: false, triple: false, power: 0, speed: 0, think: 0, tx: x, ty: y });
 
   // 뒤에 숨는 방벽. 상대 풍선만 막고(우리 풍선은 넘어간다), 세 번 맞으면 사라진다
   const coverSet = () => [['me', 95, 405], ['me', 265, 405], ['foe', 95, 190], ['foe', 265, 190]].map(([team, x, y]) => ({ team, x, y, hp: 3 }));
   const blocks = (c, b) => c.hp > 0 && c.team !== b.team && Math.abs(b.x - c.x) < 32 && Math.abs(b.y - c.y) < 12;
 
   function create(stage = 1, score = 0, rnd = Math.random) {
-    const n = Math.min(6, 3 + Math.floor((stage - 1) / 2));
+    const n = Math.min(6, 3 + Math.floor((stage - 1) / 3));
     return {
       stage, score, rnd, status: 'play', covers: coverSet(), balloons: [], splashes: [], items: [], pops: [], events: [], itemIn: 6,
       me: [0, 1, 2].map(i => fighter('me', 80 + i * 100, 470)),
       foes: Array.from({ length: n }, (_, i) => {
         const f = fighter('foe', (W / (n + 1)) * (i + 1), 90 + (i % 2) * 60);
-        f.think = 1 + rnd() * 2; return f;
+        f.think = 1 + rnd() * 2; f.hp = f.max = MAXHP + 10 * Math.max(0, stage - 10); return f;
       }),
     };
   }
@@ -44,7 +44,7 @@
   }
 
   function startCharge(f) {
-    if (!able(f) || f.ammo < 1) return false;
+    if (!able(f) || f.ammo < 1 || f.charging) return false;
     f.charging = true; f.charge = 0; return true;
   }
 
@@ -66,9 +66,10 @@
   }
 
   function take(s, f, kind) {
-    if (kind === 'towel') f.hp = Math.min(MAXHP, f.hp + 50);
+    const before = f.hp;
+    if (kind === 'towel') f.hp = Math.min(f.max, f.hp + 50);
     else f[kind] = kind === 'power' || kind === 'speed' ? BOOST : true;
-    pop(s, f, kind === 'towel' ? 'HP +50' : ITEMS[kind] + '!'); s.events.push('item');
+    pop(s, f, kind === 'towel' ? 'HP +' + (f.hp - before) : ITEMS[kind] + '!'); s.events.push('item');
   }
 
   function soak(s, f, dmg) {
@@ -92,7 +93,7 @@
 
   function ai(s, f, dt) {
     if (!able(f)) return;
-    const hard = Math.min(1, (s.stage - 1) / 8);
+    const hard = Math.min(1, (s.stage - 1) / 14);
     if (f.charging) {
       f.charge += dt / FULL;
       if (f.charge >= f.goal) { release(s, f); f.think = 1.8 - hard + s.rnd() * 1.8; }
@@ -126,6 +127,7 @@
       f.throwT = Math.max(0, (f.throwT || 0) - dt);
       if (f.ammo < AMMO && !f.charging) { f.refill += dt * (f.speed > 0 ? 2 : 1); if (f.refill >= REFILL) { f.ammo++; f.refill = 0; } }
     }
+    for (const f of s.me) if (f.dest) follow(f, f.dest.x, f.dest.y, dt);
     for (const f of s.me) if (f.charging) f.charge = Math.min(1, f.charge + dt / FULL);
     for (const f of s.foes) ai(s, f, dt);
 

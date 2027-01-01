@@ -8,7 +8,7 @@
   try { const o = JSON.parse(load(OPT)); for (const k in opt) if (typeof o?.[k] === 'boolean') opt[k] = o[k]; } catch { /* 기본값 */ }
   let best = Math.max(0, Math.floor(Number(load(BEST))) || 0);
 
-  let s = G.create(), mode = 'ready', scale = 1, last = 0, t = 0, drag = null, space = null, sel = 0, audio;
+  let s = G.create(), mode = 'load', scale = 1, view = G.H, last = 0, t = 0, drag = null, space = null, walk = null, sel = 0, audio;
   const keys = new Set();
 
   function beep(type) {
@@ -21,41 +21,41 @@
     o.connect(g).connect(audio.destination); o.start(now); o.stop(now + len);
   }
 
+  // 게임판은 360x560. 긴 화면이면 위아래로 배경을 더 그려 빈 띠를 없앤다
   function resize() {
     const box = cv.parentElement, k = Math.min(box.clientWidth / G.W, box.clientHeight / G.H);
     if (!(k > 0)) return;
     const dpr = Math.min(3, devicePixelRatio || 1);
-    cv.style.width = G.W * k + 'px'; cv.style.height = G.H * k + 'px';
-    cv.width = Math.round(G.W * k * dpr); cv.height = Math.round(G.H * k * dpr);
-    scale = k; draw();
+    view = Math.min(box.clientHeight / k, 900); scale = k;
+    cv.style.width = G.W * k + 'px'; cv.style.height = view * k + 'px';
+    cv.width = Math.round(G.W * k * dpr); cv.height = Math.round(view * k * dpr);
+    draw();
   }
 
-  // 단계마다 수영장 → 모래사장 → 워터파크 순으로 돌아간다
-  const LOOKS = [{ ...Art, name: '수영장' }, Themes.beach, Themes.night];
-  const lookOf = stage => LOOKS[(stage - 1) % LOOKS.length];
+  // 단계마다 경기장이 차례로 바뀐다
+  const lookOf = stage => Art.LOOKS[(stage - 1) % Art.LOOKS.length];
 
   function draw() {
-    const dark = AppSettings.get().shown === 'dark';
-    ctx.setTransform(cv.width / G.W, 0, 0, cv.height / G.H, 0, 0);
-    const look = lookOf(s.stage), onDark = look === Themes.night || (dark && look !== Themes.beach); // 조준점과 남은 풍선 색
-    const id = look === Themes.beach ? 'beach' : look === Themes.night ? 'night' : 'pool';
-    if (cv.parentElement.dataset.look !== id) cv.parentElement.dataset.look = id;
-    look.background(ctx, { dark, t });
-    for (const c of s.covers) if (c.hp > 0) look.cover(ctx, { ...c, t, dark });
-    for (const it of s.items) Art.item(ctx, { ...it, t, dark });
+    if (mode === 'load') return;
+    const dark = AppSettings.get().shown === 'dark', z = cv.width / G.W, look = lookOf(s.stage).id;
+    ctx.setTransform(z, 0, 0, z, 0, (z * (view - G.H)) / 2);
+    ctx.imageSmoothingQuality = 'high';
+    if (cv.parentElement.dataset.look !== look) cv.parentElement.dataset.look = look;
+    Art.background(ctx, { look, vh: view, dark, H: G.H });
+    for (const it of s.items) Art.item(ctx, { ...it, t });
     // 누르는 동안 떨어질 자리를 보여준다
-    for (const f of s.me) if (f.charging) {
-      const y = Math.max(0, f.y - 14 - G.range(f.charge));
-      ctx.save(); ctx.strokeStyle = onDark ? '#fff' : '#12384a'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.arc(f.x, y, f.big ? 30 : 16, 0, 7); ctx.stroke(); ctx.restore();
+    for (const f of s.me) if (f.charging) for (const side of f.triple ? [-1, 0, 1] : [0]) {
+      const y = Math.max(0, f.y - 14 - G.range(f.charge)), r = f.big ? 30 : 16;
+      ctx.beginPath(); ctx.ellipse(f.x + side * 55, y, r, r * .6, 0, 0, 7);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#04203a88'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
-    [...s.foes, ...s.me].map((f, i) => [f, (i * 1.7) % 6]).sort((a, b) => a[0].y - b[0].y).forEach(([f, phase]) => {
-      Art.fighter(ctx, { ...f, wet: f.out ? 3 : f.hp > 66 ? 0 : f.hp > 33 ? 1 : 2, phase, stunT: f.stun, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, stun: f.stun > 0, selected: f.team === 'me' && s.me[sel] === f, t, dark });
-    });
-    // 막대가 다른 캐릭터에 가리지 않게 모두 그린 뒤에 얹는다
-    for (const f of [...s.foes, ...s.me]) if (!f.out) Art.status(ctx, { ...f, hp: f.hp / G.MAXHP, effects: ['power', 'speed', 'triple', 'big'].filter(k => f[k]), onDark, t });
-    for (const b of s.balloons) Art.balloon(ctx, { ...b, t, dark });
-    for (const p of s.splashes) Art.splash(ctx, { ...p, dark });
+    // 아래에 있는 것이 앞에 보이게 방벽과 캐릭터를 함께 정렬한다
+    const people = [...s.me, ...s.foes].map((f, i) => ({ y: f.y, go: () => Art.fighter(ctx, { ...f, skin: (i % 2) + 1, phase: i * 1.7, moving: Math.hypot(f.vx || 0, f.vy || 0) > 12, selected: s.me[sel] === f, t }) }));
+    const walls = s.covers.filter(c => c.hp > 0).map(c => ({ y: c.y, go: () => Art.cover(ctx, c) }));
+    [...people, ...walls].sort((a, b) => a.y - b.y).forEach(o => o.go());
+    for (const f of [...s.foes, ...s.me]) if (!f.out) Art.status(ctx, { ...f, hp: f.hp / f.max, effects: ['power', 'speed', 'triple', 'big'].filter(k => f[k]), t });
+    for (const b of s.balloons) Art.balloon(ctx, { ...b, t });
+    for (const p of s.splashes) Art.splash(ctx, p);
     ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 15px "Malgun Gothic",system-ui,sans-serif'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff';
     for (const p of s.pops) {
       const x = Math.min(G.W - 34, Math.max(34, p.x)), y = Math.max(16, p.y - 22 * p.p);
@@ -67,34 +67,29 @@
 
   // 시작 창의 아이템 안내
   const HELP = { big: '넓게 터져요', triple: '세 개를 던져요', power: '8초 동안 피해 1.5배', speed: '8초 동안 빨라져요', shield: '한 번 막아요', towel: 'HP를 50 채워요' };
-  for (const [kind, name] of Object.entries(G.ITEMS)) {
-    const row = document.createElement('div'), c = document.createElement('canvas'), x = c.getContext('2d'), text = document.createElement('span');
-    c.width = c.height = 96; x.scale(3, 3); Art.item(x, { x: 16, y: 16, kind, t: 0, dark: false });
-    text.innerHTML = `<b>${name}</b> ${HELP[kind]}`;
-    row.append(c, text); $('#items').append(row);
-  }
-
-  // 시작 창 그림 (960x360 = 논리 320x120의 3배)
-  function hero() {
-    const c = $('#hero').getContext('2d');
-    c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, 320, 120);
-    Art.hero(c, { t, dark: AppSettings.get().shown === 'dark' });
+  function legend() {
+    for (const [kind, name] of Object.entries(G.ITEMS)) {
+      const row = document.createElement('div'), c = document.createElement('canvas'), text = document.createElement('span');
+      c.width = c.height = 96; Art.badge(c.getContext('2d'), kind, 48, 48, 96);
+      text.innerHTML = `<b>${name}</b> ${HELP[kind]}`;
+      row.append(c, text); $('#items').append(row);
+    }
   }
 
   function hud() {
-    const text = mode === 'ready' ? '물풍선 대작전' : `${s.stage}단계 · ${s.score}점 · 상대\u00a0${s.foes.filter(f => !f.out).length}명`;
+    const text = mode === 'ready' || mode === 'load' ? '물풍선 대작전' : `${s.stage}단계 · ${s.score}점 · 상대\u00a0${s.foes.filter(f => !f.out).length}명`;
     if ($('#hud').textContent !== text) $('#hud').textContent = text;
     $('#pause').hidden = mode !== 'play';
   }
 
   function sheet(title, msg, button, how) {
     $('#title').textContent = title; $('#msg').textContent = msg; $('#start').textContent = button;
-    $('#how').hidden = $('#items').hidden = !how; $('#menu').hidden = false; hero(); $('#menu').scrollTop = 0; $('#start').focus({ preventScroll: true });
+    $('#how').hidden = $('#items').hidden = !how; $('#menu').hidden = false; $('#menu').scrollTop = 0; $('#start').focus({ preventScroll: true });
   }
 
   function stopInput() {
     for (const f of s.me) { f.charging = false; f.charge = 0; f.moving = false; f.dest = null; }
-    drag = null; space = null; keys.clear();
+    drag = null; space = null; walk = null; keys.clear();
   }
 
   function pause() {
@@ -125,8 +120,8 @@
       t += dt;
       const f = s.me[sel];
       const kx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ky = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
-      if (kx || ky) { f.dest = null; G.follow(f, f.x + kx * 100, f.y + ky * 100, dt); }
-      for (const m of s.me) if (m.dest) G.follow(m, m.dest.x, m.dest.y, dt);
+      if (walk && (walk !== f || !(kx || ky))) { walk.dest = null; walk = null; }
+      if (kx || ky) { walk = f; f.dest = { x: f.x + kx * 100, y: f.y + ky * 100 }; }
       G.update(s, dt);
       if (dt) for (const m of [...s.me, ...s.foes]) {
         const k = Math.min(1, dt * 12);
@@ -144,13 +139,13 @@
 
   const cancel = f => { f.charging = false; f.charge = 0; };
   const letGo = f => (f.charge < .15 ? cancel(f) : G.release(s, f));
-  const point = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
+  const point = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale - (view - G.H) / 2 }; };
   cv.addEventListener('pointerdown', e => {
     if (mode !== 'play' || drag) return;
     const p = point(e);
-    // 손가락이 굵어도 잡히게 넉넉히, 가장 가까운 한 명
-    const f = s.me.filter(m => !m.out).map(m => [Math.hypot(m.x - p.x, m.y - p.y), m]).sort((a, b) => a[0] - b[0])[0];
-    if (!f || f[0] > 36) return;
+    // 머리부터 발까지, 손가락이 굵어도 잡히게 넉넉히, 가장 가까운 한 명
+    const f = s.me.filter(m => !m.out).map(m => [Math.hypot(m.x - p.x, (m.y - 16 - p.y) * .75), m]).sort((a, b) => a[0] - b[0])[0];
+    if (!f || f[0] > 38) return;
     sel = s.me.indexOf(f[1]);
     drag = { id: e.pointerId, f: f[1], dx: f[1].x - p.x, dy: f[1].y - p.y };
     f[1].dest = null;
@@ -161,7 +156,7 @@
     const p = point(e); drag.f.dest = { x: p.x + drag.dx, y: p.y + drag.dy };
   });
   cv.addEventListener('pointerup', e => { if (drag?.id !== e.pointerId) return; letGo(drag.f); drag = null; });
-  cv.addEventListener('pointercancel', e => { if (drag?.id !== e.pointerId) return; cancel(drag.f); drag = null; });
+  cv.addEventListener('pointercancel', e => { if (drag?.id !== e.pointerId) return; cancel(drag.f); drag.f.dest = null; drag = null; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
   addEventListener('keydown', e => {
@@ -194,8 +189,13 @@
   $('#pause').onclick = pause;
 
   addEventListener('resize', () => { resize(); info(); });
-  addEventListener('settingschange', () => { resize(); hero(); info(); });
+  addEventListener('settingschange', () => { resize(); info(); });
   new ResizeObserver(resize).observe(cv.parentElement);
   sheet('물풍선 대작전', best ? `최고 기록 ${best}점` : '우리 팀 3명으로 상대를 모두 적셔요!', '시작하기', true);
-  hud(); resize(); requestAnimationFrame(frame);
+  hud();
+  const start = $('#start');
+  start.disabled = true; start.textContent = '불러오는 중…';
+  Art.load().then(() => { mode = 'ready'; start.textContent = '시작하기'; legend(); resize(); requestAnimationFrame(frame); },
+    () => { $('#msg').textContent = '그림을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; start.textContent = '다시 불러오기'; start.onclick = () => location.reload(); })
+    .finally(() => { start.disabled = false; });
 })();
