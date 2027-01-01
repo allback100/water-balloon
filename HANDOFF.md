@@ -1,6 +1,6 @@
 # 이어받기 (2027-01-01)
 
-앱: 물풍선 대작전 (웹 v0.3.0). 폴더 이름 new-app은 임시.
+앱: 물풍선 대작전 (웹 v0.3.2). 폴더 이름 new-app은 임시.
 GitHub allback100/water-balloon, main 에 올리면 Pages 자동 반영: https://allback100.github.io/water-balloon/
 
 - 규칙 `logic.js`, 화면·입력 `main.js`, 그림 그리기 `art.js`, 이미지 `assets/`(GPT 제작, 규격 `ASSET_BRIEF.md`), 꾸밈 `theme.css`, 설정 `settings.js`

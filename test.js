@@ -2,11 +2,13 @@ const assert = require('node:assert'), G = require('./logic.js');
 const run = (s, sec) => { for (let t = 0; t < sec; t += 1 / 60) G.update(s, 1 / 60); };
 const calm = () => { const s = G.create(1, 0, () => 0.5); s.foes.forEach(f => (f.think = 999)); s.itemIn = 999; s.covers = []; return s; };
 
+const aim = (a, y) => (a.y - 14 - y - 90) / (a.y - 14 - 32 - 90); // 이만큼 모으면 y 에 떨어진다
+
 let s = calm(), a = s.me[0], f = s.foes[0];
 assert.equal(s.foes.length, 3);
 a.x = f.x; assert(G.startCharge(a));
-a.charge = (a.y - f.y - 14 - 90) / 380; G.release(s, a); run(s, 2);
-assert.equal(f.hp, 100 - G.damage((a.y - 90 - 104) / 380), '직격은 모은 만큼'); assert.equal(a.ammo, 3, '풍선은 다시 찬다');
+a.charge = aim(a, f.y); G.release(s, a); run(s, 2);
+assert.equal(f.hp, 100 - G.damage(aim(a, f.y)), '직격은 모은 만큼'); assert.equal(a.ammo, 3, '풍선은 다시 찬다');
 
 s = calm(); f = s.foes[0]; f.shield = true; G.soak(s, f, 60); assert.equal(f.hp, 100); assert(!f.shield);
 G.soak(s, f, 60); assert(!f.out); G.soak(s, f, 60); assert(f.out); assert.equal(f.hp, 0);
@@ -21,7 +23,7 @@ let seed = 7; s = G.create(1, 0, () => (seed = (seed * 16807) % 2147483647) / 21
 assert.equal(s.status, 'over');
 assert.equal(G.create(20).foes.length, 6);
 // 화면 속도가 달라도 명중 결과가 같다
-const shot = fps => { const s = calm(), a = s.me[1]; G.startCharge(a); a.charge = (414 - 90) / 380; G.release(s, a); for (let i = 0; i < fps * 2; i++) G.update(s, 1 / fps); return s.foes.map(f => f.hp).join(); };
+const shot = fps => { const s = calm(), a = s.me[1]; G.startCharge(a); a.charge = aim(a, 42); G.release(s, a); for (let i = 0; i < fps * 2; i++) G.update(s, 1 / fps); return s.foes.map(f => f.hp).join(); };
 assert.equal(shot(30), shot(60)); assert.equal(shot(60), shot(120));
 s = calm(); G.move(s.me[0], 0, 999); assert(s.me[0].y + 32 < G.H, '풍선 표시가 화면 안');
 // 방벽: 상대 풍선은 막고 우리 풍선은 넘어간다
@@ -47,4 +49,10 @@ const dash = fps => { const s = calm(), a = s.me[0], e = s.foes[0]; a.dest = { x
 assert.equal(dash(30), dash(60)); assert.equal(dash(60), dash(120));
 s = calm(); a = s.me[0]; G.startCharge(a); a.charge = 0.8; assert(!G.startCharge(a)); assert.equal(a.charge, 0.8, '모으는 중 다시 눌러도 유지');
 assert.equal(G.create(15).foes[0].hp, 150);
+// 계속 누르고 있어도 조준이 경기장 안에 있고, 끝까지 차면 내려왔다 다시 오른다
+for (const y of [304, 470, 520]) {
+  s = calm(); a = s.me[0]; a.y = y; G.startCharge(a); let top = 999, low = 1, full = false;
+  for (let i = 0; i < 600; i++) { G.update(s, 1 / 60); top = Math.min(top, a.y - 14 - G.reach(a, a.charge)); if (a.charge > 0.99) full = true; if (full) low = Math.min(low, a.charge); }
+  assert(top >= 31.9 && top < 40, '맨 뒤 줄까지만'); assert(low > 0.15 && low < 0.25, '다시 내려온다');
+}
 console.log('ok');

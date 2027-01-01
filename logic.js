@@ -1,10 +1,13 @@
 // 게임 규칙만. 화면·저장은 main.js. 브라우저와 node 둘 다에서 읽는다.
 (root => {
   const W = 360, H = 560, MID = 280, R = 18, FULL = 0.9, MAXHP = 100, BOOST = 8;
-  const RANGE = [90, 470], SPEED = 300, AMMO = 3, REFILL = 1.4, STEP = 1 / 120, RUN = 260;
+  const RANGE = [90, 470], SPEED = 300, AMMO = 3, REFILL = 1.4, STEP = 1 / 120, RUN = 260, FILL = 1.2, LOW = 0.2, BACK = 32;
   const ITEMS = { big: '큰 풍선', triple: '세 갈래', power: '파워 업', speed: '빠른 발', shield: '우산', towel: '수건' };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const range = charge => RANGE[0] + (RANGE[1] - RANGE[0]) * clamp(charge, 0, 1);
+
+  // 우리 팀은 가득 모으면 맨 뒤 상대 줄(BACK)에 딱 떨어진다. 경기장 밖으로는 나가지 않는다
+  const reach = (f, charge) => f.team === 'me' ? RANGE[0] + (f.y - 14 - BACK - RANGE[0]) * clamp(charge, 0, 1) : range(charge);
 
   // 오래 모을수록 세다: 30~60, 파워 업이면 1.5배
   const damage = (charge, boosted) => Math.round((30 + 30 * clamp(charge, 0, 1)) * (boosted ? 1.5 : 1));
@@ -45,7 +48,7 @@
 
   function startCharge(f) {
     if (!able(f) || f.ammo < 1 || f.charging) return false;
-    f.charging = true; f.charge = 0; return true;
+    f.charging = true; f.charge = 0; f.fill = 1; return true;
   }
 
   function release(s, f) {
@@ -54,7 +57,7 @@
     if (able(f) && f.ammo >= 1) {
       const dir = f.team === 'me' ? -1 : 1;
       const y = f.y + dir * 14, dmg = damage(f.charge, f.power > 0);
-      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, dist: range(f.charge), gone: 0, z: 14, big: f.big, dmg });
+      for (const side of f.triple ? [-1, 0, 1] : [0]) s.balloons.push({ team: f.team, x0: f.x, x: f.x, y0: y, y, dir, side, dist: reach(f, f.charge), gone: 0, z: 14, big: f.big, dmg });
       f.ammo--; f.big = f.triple = false; s.events.push('throw'); f.throwT = 0.3;
     }
     f.charge = 0;
@@ -128,7 +131,10 @@
       if (f.ammo < AMMO && !f.charging) { f.refill += dt * (f.speed > 0 ? 2 : 1); if (f.refill >= REFILL) { f.ammo++; f.refill = 0; } }
     }
     for (const f of s.me) if (f.dest) follow(f, f.dest.x, f.dest.y, dt);
-    for (const f of s.me) if (f.charging) f.charge = Math.min(1, f.charge + dt / FULL);
+    for (const f of s.me) if (f.charging) { // 가득 차면 내려갔다가 다시 찬다
+      f.charge = Math.min(1, f.charge + (f.fill * dt) / FILL);
+      if (f.charge >= 1) f.fill = -1; else if (f.fill < 0 && f.charge <= LOW) f.fill = 1;
+    }
     for (const f of s.foes) ai(s, f, dt);
 
     s.balloons = s.balloons.filter(b => {
@@ -163,6 +169,6 @@
     else if (s.me.every(f => f.out)) s.status = 'over';
   }
 
-  const api = { W, H, MID, R, FULL, range, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, MAXHP };
+  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, MAXHP };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);

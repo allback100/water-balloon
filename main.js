@@ -45,7 +45,7 @@
     for (const it of s.items) Art.item(ctx, { ...it, t });
     // 누르는 동안 떨어질 자리를 보여준다
     for (const f of s.me) if (f.charging) for (const side of f.triple ? [-1, 0, 1] : [0]) {
-      const y = Math.max(0, f.y - 14 - G.range(f.charge)), r = f.big ? 30 : 16;
+      const y = f.y - 14 - G.reach(f, f.charge), r = f.big ? 30 : 16;
       ctx.beginPath(); ctx.ellipse(f.x + side * 55, y, r, r * .6, 0, 0, 7);
       ctx.lineWidth = 4; ctx.strokeStyle = '#04203a88'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
