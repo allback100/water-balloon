@@ -10,8 +10,8 @@
   const NEED = [0, 3, 8, 16, 28]; // 이만큼 이기면 1~5레벨
   const levelOf = wins => NEED.filter(n => wins >= n).length;
   const bonus = (nation, lv) => Math.round((NATIONS[nation][0] + NATIONS[nation][1] * (lv - 1)) * 100) / 100;
-  // 난이도: 상대의 피해, 똑똑함, 던지는 간격
-  const LEVELS = { easy: { arm: 0.75, wit: 0.6, pace: 1.25 }, normal: { arm: 1, wit: 1, pace: 1 }, hard: { arm: 1.2, wit: 1.4, pace: 0.8 } };
+  // 난이도: 상대의 피해, 첫 단계 실력(0~1), 단계마다 느는 정도, 던지는 간격
+  const LEVELS = { easy: { arm: 0.75, base: 0, wit: 0.6, pace: 1.25 }, normal: { arm: 1.15, base: 0.25, wit: 1.2, pace: 0.8 }, hard: { arm: 1.35, base: 0.45, wit: 1.5, pace: 0.65 } };
   // 상대 나라: 우리와도, 바로 전 상대와도 다르다. 네 단계마다 레벨이 오른다
   function rivalOf(stage, mine, last, rnd = Math.random) {
     const list = Object.keys(NATIONS).filter(n => n !== mine && n !== last);
@@ -178,7 +178,7 @@
 
   function ai(s, f, dt) {
     if (!able(f)) return;
-    const hard = Math.min(1, ((s.stage - 1) / 26) * s.level.wit), pace = (s.level.pace / f.fast) * (s.stage === 1 ? 1.3 : 1); // 첫 단계는 천천히
+    const hard = Math.min(1, s.level.base + ((s.stage - 1) / 26) * s.level.wit), pace = (s.level.pace / f.fast) * (s.stage === 1 ? 1.3 : 1); // 첫 단계는 천천히
     if (f.charging) {
       f.charge += dt / FULL;
       if (f.charge >= f.goal) {
