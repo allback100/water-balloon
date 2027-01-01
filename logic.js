@@ -9,7 +9,7 @@
   const NATIONS = { kr: [0.25, 0.15], us: [0.08, 0.05], br: [0.12, 0.07], jp: [0.15, 0.1], fr: [1, 1], au: [15, 10] };
   const NEED = [0, 3, 8, 16, 28]; // 이만큼 이기면 1~5레벨
   const levelOf = wins => NEED.filter(n => wins >= n).length;
-  const bonus = (nation, lv) => Math.round((NATIONS[nation][0] + NATIONS[nation][1] * (lv - 1)) * 100) / 100;
+  const bonus = (nation, lv = 1) => Math.round((NATIONS[nation][0] + NATIONS[nation][1] * (lv - 1)) * 100) / 100;
   // 난이도: 상대의 피해, 첫 단계 실력(0~1), 단계마다 느는 정도, 던지는 간격
   const LEVELS = { easy: { arm: 0.75, base: 0, wit: 0.6, pace: 1.25 }, normal: { arm: 1.15, base: 0.25, wit: 1.2, pace: 0.8 }, hard: { arm: 1.35, base: 0.45, wit: 1.5, pace: 0.65 } };
   // 상대 나라: 우리와도, 바로 전 상대와도 다르다. 네 단계마다 레벨이 오른다
@@ -24,6 +24,18 @@
 
   // 우리 팀은 가득 모으면 맨 뒤 상대 줄(BACK)에 딱 떨어진다. 경기장 밖으로는 나가지 않는다
   const reach = (f, charge) => f.team === 'me' ? RANGE[0] + (f.y - 14 - BACK - RANGE[0]) * clamp(charge, 0, 1) : range(charge);
+
+  // 지금 놓으면 터질 자리와 범위. 상대 방벽에 걸리면 거기서 터진다
+  function aim(s, f, side = 0) {
+    const dist = reach(f, f.charge), b = { team: f.team }, r = (f.big ? 58 : 32) * f.wide;
+    for (let gone = 0; ;) { // 실제로 날아가는 것(tick)과 같은 간격으로 따라가 본다
+      gone = Math.min(dist, gone + SPEED * STEP);
+      const p = gone / dist;
+      b.x = f.x + side * 55 * p + s.wind * p * p; b.y = f.y - 14 - gone;
+      if (s.covers.some(c => blocks(c, b))) return { x: b.x, y: b.y, r, blocked: true };
+      if (p >= 1) return { x: b.x, y: b.y, r, blocked: false };
+    }
+  }
 
   // 오래 모을수록 세다: 30~60, 파워 업이면 1.5배
   const damage = (charge, boosted) => Math.round((30 + 30 * clamp(charge, 0, 1)) * (boosted ? 1.5 : 1));
@@ -59,7 +71,7 @@
   }
 
   function create(stage = 1, score = 0, rnd = Math.random, perks = {}, team = {}, rival = {}) {
-    const n = isBoss(stage) ? Math.min(4, 2 + Math.floor(stage / 9)) : Math.min(6, 3 + Math.floor((stage - 1) / 4)), arena = arenaOf(stage);
+    const n = isBoss(stage) ? Math.min(4, 2 + Math.floor(stage / 9)) : Math.min(stage < 19 ? 5 : 6, 3 + Math.floor((stage - 1) / 4)), arena = arenaOf(stage);
     const covers = coverSet();
     const level = LEVELS[team.level] || LEVELS.normal;
     for (const c of covers) { const t = c.team === 'me' ? team : rival; if (t.nation === 'fr') c.hp = c.max += bonus('fr', t.lv); }
@@ -68,8 +80,8 @@
       me: [0, 1, 2].map(i => mate(i, perks, team)),
       foes: Array.from({ length: n }, (_, i) => {
         const f = fighter('foe', (W / (n + 1)) * (i + 1), 90 + (i % 2) * 60);
-        f.think = 1 + rnd() * 2; f.hp = f.max = MAXHP + 10 * Math.max(0, stage - 10);
-        if (isBoss(stage) && i === Math.floor(n / 2)) { f.boss = true; f.hp = f.max = 200 + 10 * stage; f.arm = 0.7; }
+        f.think = 1 + rnd() * 2; f.hp = f.max = MAXHP + 6 * Math.max(0, stage - 10);
+        if (isBoss(stage) && i === Math.floor(n / 2)) { f.boss = true; f.hp = f.max = 190 + 14 * stage; f.arm = 0.7; }
         f.arm *= level.arm;
         return gift(f, rival);
       }),
@@ -122,9 +134,8 @@
 
   function soak(s, f, dmg) {
     if (f.out) return false;
-    f.rest = 0;
     if (f.shield) { f.shield = false; s.events.push('block'); pop(s, f, '막았다!'); return false; }
-    dmg = Math.min(dmg, f.hp); f.hp -= dmg; pop(s, f, '-' + dmg); f.stun = f.boss ? 0.25 : 0.6; f.charging = false; f.charge = 0;
+    f.rest = 0; dmg = Math.min(dmg, f.hp); f.hp -= dmg; pop(s, f, '-' + dmg); f.stun = f.boss ? 0.25 : 0.6; f.charging = false; f.charge = 0;
     if (f.team === 'foe') s.score += Math.round(dmg / 2);
     if (f.hp > 0) return true;
     f.out = true; s.events.push('out');
@@ -257,6 +268,6 @@
     else if (s.me.every(f => f.out)) s.status = 'over';
   }
 
-  const api = { W, H, MID, R, FULL, range, reach, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, NATIONS, LEVELS, rivalOf, NEED, levelOf, bonus, offer, arenaOf, isBoss, MAXHP };
+  const api = { W, H, MID, R, FULL, range, reach, aim, create, update, move, follow, RUN, startCharge, release, soak, take, damage, ITEMS, PERKS, NATIONS, LEVELS, rivalOf, NEED, levelOf, bonus, offer, arenaOf, isBoss, MAXHP };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);

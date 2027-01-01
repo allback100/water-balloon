@@ -75,7 +75,7 @@ function Main() {
           source={{ uri: HOME }}
           style={[styles.fill, { backgroundColor: color }]}
           textZoom={100}
-          cacheMode={offline ? 'LOAD_CACHE_ONLY' : 'LOAD_DEFAULT'}
+          cacheMode={offline ? 'LOAD_CACHE_ELSE_NETWORK' : 'LOAD_DEFAULT'}
           domStorageEnabled
           allowFileAccess={false}
           overScrollMode="never"

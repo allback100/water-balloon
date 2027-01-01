@@ -48,7 +48,7 @@ s = calm(); a = s.me[0]; s.items.push({ kind: 'power', x: a.x, y: a.y, life: 7 }
 const dash = fps => { const s = calm(), a = s.me[0], e = s.foes[0]; a.dest = { x: 340, y: 470 }; e.x = 231; G.startCharge(e); e.charge = (470 - e.y - 104) / 380; G.release(s, e); for (let i = 0; i < fps * 2; i++) G.update(s, 1 / fps); return [a.hp, Math.round(a.x)].join(); };
 assert.equal(dash(30), dash(60)); assert.equal(dash(60), dash(120));
 s = calm(); a = s.me[0]; G.startCharge(a); a.charge = 0.8; assert(!G.startCharge(a)); assert.equal(a.charge, 0.8, '모으는 중 다시 눌러도 유지');
-assert.equal(G.create(15).foes[0].hp, 150);
+assert.equal(G.create(16).foes[0].hp, 136);
 // 계속 누르고 있어도 조준이 경기장 안에 있고, 끝까지 차면 내려왔다 다시 오른다
 for (const y of [304, 470, 520]) {
   s = calm(); a = s.me[0]; a.y = y; G.startCharge(a); let top = 999, low = 1, full = false;
@@ -63,7 +63,7 @@ for (let i = 0; i < 30; i++) { const o = G.offer(s); assert.equal(new Set(o).siz
 s.perks = { ...G.PERKS }; assert.deepEqual(G.offer(s), []); s.perks.hp = 2; assert.deepEqual(G.offer(s), ['hp']);
 // 대장전은 3단계마다
 for (let st = 1; st < 20; st++) assert.equal(G.create(st).foes.filter(f => f.boss).length, st % 3 ? 0 : 1);
-s = G.create(3, 0, () => 0.5); f = s.foes.find(f => f.boss); assert.equal(f.hp, 230); G.soak(s, f, 230); assert(f.out); assert.equal(s.items.length, 1, '대장은 꼭 떨어뜨린다');
+s = G.create(3, 0, () => 0.5); f = s.foes.find(f => f.boss); assert.equal(f.hp, 232); G.soak(s, f, 232); assert(f.out); assert.equal(s.items.length, 1, '대장은 꼭 떨어뜨린다');
 // 바람: 해변에서만 불고, 미리 보이는 자리에 떨어진다
 s = calm(); run(s, 3); assert.equal(s.wind, 0);
 s = calm(); s.arena = 'beach'; s.windIn = 999; s.wind = s.windTo = 30; a = s.me[1]; s.foes.forEach(f => (f.x = 30)); G.startCharge(a); a.charge = 1; G.release(s, a);
@@ -88,6 +88,16 @@ for (let i = 0; i < 200; i++) { const v = G.rivalOf(1, 'kr', 'us'); assert(G.NAT
 assert.deepEqual([1, 4, 5, 9, 17, 99].map(n => G.rivalOf(n).lv), [1, 1, 2, 3, 5, 5]);
 const foe = (nation, lv = 5) => { const s = G.create(1, 0, () => 0.5, {}, {}, { nation, lv }), m = s.foes[0]; return { kr: m.fast, us: m.arm, br: m.run, jp: m.wide, fr: s.covers[2].hp, au: m.hp }; };
 for (const k in G.NATIONS) { const v = foe(k), p = foe(); for (const o in p) assert(o === k ? v[o] > p[o] : v[o] === p[o], k + o); }
+assert.equal(G.create(1, 0, () => 0.5, {}, { nation: 'fr' }).covers[0].hp, 4, '레벨을 빼도 1레벨');
+// 조준 표시: 방벽에 걸리면 거기, 아니면 실제로 터지는 자리
+for (const [x, side, wind] of [[95, 0, 0], [180, 0, 0], [180, 1, 0], [180, 0, 35], [300, -1, -35], [240, 0, 0]]) {
+  s = calm(); s.covers = G.create().covers; s.foes.forEach(f => (f.x = -500)); s.wind = wind; a = s.me[0]; a.x = x; a.triple = side !== 0; G.startCharge(a); a.charge = 0.95;
+  const e = G.aim(s, a, side), n = s.covers.map(c => c.hp).join(); G.release(s, a); const b = s.balloons.find(b => b.side === side); run(s, 2);
+  assert(Math.hypot(b.x - e.x, b.y - e.y) < 4, '조준 ' + [x, side, wind]); if (!side) assert.equal(s.covers.map(c => c.hp).join() !== n, e.blocked);
+}
+s = calm(); s.covers = G.create().covers; a = s.me[0]; a.x = 94; a.y = 470; a.triple = true; G.startCharge(a); a.charge = 1; assert.equal(G.aim(s, a, 1).blocked, false, '방벽 모서리를 스치고 지나간다');
+// 우산으로 막으면 회복이 끊기지 않는다
+s = calm(); a = s.me[0]; a.heal = a.shield = true; a.hp = 50; run(s, 4.9); G.soak(s, a, 30); run(s, 0.3); assert.equal(a.hp, 53);
 // 난이도와 선수별 능력
 const armOf = level => G.create(3, 0, () => 0.5, {}, { level }).foes.map(f => f.arm); for (const i of [0, 1]) assert(armOf('easy')[i] < armOf('normal')[i] && armOf('normal')[i] < armOf('hard')[i]);
 s = G.create(1, 0, () => 0.5, {}, { men: [1, 2, 3] }); assert.deepEqual(s.me.map(m => [m.heal, m.run, m.hp]), [[true, 1, 100], [false, 1.15, 100], [false, 1, 130]]);
